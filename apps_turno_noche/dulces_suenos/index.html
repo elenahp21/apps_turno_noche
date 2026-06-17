@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>La Isla de los Sueños - Juego Educativo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6d5dfc;
+            --secondary: #ffcf4b;
+            --bg-night: #0f172a;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: var(--bg-night);
+            color: white;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        h1, h2, h3, .font-magic {
+            font-family: 'Fredoka One', cursive;
+        }
+
+        .ocean {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 10%;
+            background: #1e293b;
+            z-index: -1;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: twinkle var(--d) infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.3); }
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 2rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .btn-main {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.5);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .btn-main:active { transform: scale(0.95); }
+
+        .floating { animation: floating 4s infinite ease-in-out; }
+        @keyframes floating {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .pulse-slow { animation: pulse-slow 3s infinite ease-in-out; }
+        @keyframes pulse-slow {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.08); filter: brightness(1.25); }
+        }
+
+        .pop-in { animation: pop-in 0.5s cubic-bezier(0.26, 0.53, 0.74, 1.48) forwards; }
+        @keyframes pop-in {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            z-index: 100;
+            animation: fall var(--dur) linear forwards;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(110vh) rotate(720deg); }
+        }
+
+        .drop-target {
+            border: 4px dashed rgba(255, 207, 75, 0.4);
+            background: rgba(255, 255, 255, 0.05);
+            transition: all 0.3s;
+        }
+
+        .drop-target.active {
+            background: rgba(255, 207, 75, 0.2);
+            border-color: var(--secondary);
+            transform: scale(1.05);
+        }
+
+        .draggable-item {
+            cursor: grab;
+            transition: transform 0.2s;
+            touch-action: none;
+        }
+
+        .yawn-anim {
+            animation: yawn 1.5s ease-in-out;
+        }
+        @keyframes yawn {
+            0%, 100% { transform: scale(1); }
+            40% { transform: scale(1.3) rotate(5deg); }
+            60% { transform: scale(1.2) rotate(-5deg); }
+        }
+
+        .bear-head-container {
+            transition: transform 4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .bear-cheek {
+            transition: transform 4s ease-in-out, background-color 4s ease-in-out;
+        }
+
+        .universe-object {
+            position: absolute;
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            transition: transform 0.1s ease-out;
+        }
+        .universe-object:active {
+            cursor: grabbing;
+            transform: scale(1.2);
+        }
+
+        .sheep-object {
+            position: absolute;
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            transition: transform 0.1s ease-out;
+        }
+        .sheep-object:active {
+            cursor: grabbing;
+            transform: scale(1.25);
+        }
+        .decor-object {
+            position: absolute;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center overflow-hidden">
+
+    <!-- SELECTOR DE IDIOMA GLOBAL -->
+    <div class="fixed top-4 right-4 z-50 flex gap-2">
+        <button id="lang-es" onclick="setLanguage('es')" class="glass-card px-4 py-2 font-bold text-sm text-white border-2 border-yellow-400 transition-all hover:scale-105">ES</button>
+        <button id="lang-ca" onclick="setLanguage('ca')" class="glass-card px-4 py-2 font-bold text-sm text-white border-2 border-transparent transition-all hover:scale-105">CAT</button>
+    </div>
+
+    <div id="stars-bg" class="fixed inset-0 z-[-2]"></div>
+    <div class="ocean"></div>
+
+    <!-- PANTALLA DE INICIO -->
+    <div id="screen-home" class="z-10 text-center px-4 max-w-6xl w-full">
+        <div class="floating mb-4">
+            <div class="relative inline-block">
+                <span class="text-[100px] block leading-none">🏝️</span>
+                <span class="text-5xl absolute -top-4 -right-4">🌙</span>
+            </div>
+            <h1 id="main-title" data-i18n="title" class="text-4xl md:text-6xl mt-2 text-white drop-shadow-2xl tracking-tight">
+                LA ISLA DE <br>
+                <span class="text-secondary">LOS SUEÑOS</span>
+            </h1>
+            <p data-i18n="subtitle" class="text-lg md:text-xl text-blue-200 mt-2 font-medium opacity-90">Un viaje mágico hacia el descanso</p>
+        </div>
+        
+        <!-- Grid de Actividades -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8 px-4 max-w-5xl mx-auto">
+            <button onclick="changeScreen('routine')" class="btn-main p-4 rounded-[2rem] text-white group flex flex-col items-center justify-center">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">🧩</span>
+                <span data-i18n="caminoMagico" class="text-md font-bold block">El Camino Mágico</span>
+                <span data-i18n="caminoMagicoDesc" class="text-xs opacity-80 mt-1 hidden md:block">Ordena los pasos de la noche</span>
+            </button>
+            <button onclick="changeScreen('habits')" class="btn-main p-4 rounded-[2rem] text-white group flex flex-col items-center justify-center" style="filter: hue-rotate(45deg);">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">✨</span>
+                <span data-i18n="secretosSueno" class="text-md font-bold block">Secretos del Sueño</span>
+                <span data-i18n="secretosSuenoDesc" class="text-xs opacity-80 mt-1 hidden md:block">Elige lo que te da superpoderes</span>
+            </button>
+            <button onclick="changeScreen('stories-menu')" class="btn-main p-4 rounded-[2rem] text-white group flex flex-col items-center justify-center" style="filter: hue-rotate(280deg);">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">📖</span>
+                <span data-i18n="cuentosMagicos" class="text-md font-bold block">Cuentos Mágicos</span>
+                <span data-i18n="cuentosMagicosDesc" class="text-xs opacity-80 mt-1 hidden md:block">Relájate y escucha historias bonitas</span>
+            </button>
+            <button onclick="changeScreen('emotions')" class="btn-main p-4 rounded-[2rem] text-white group flex flex-col items-center justify-center" style="filter: hue-rotate(150deg);">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">😊</span>
+                <span data-i18n="misEmociones" class="text-md font-bold block">Mis Emociones</span>
+                <span data-i18n="misEmocionesDesc" class="text-xs opacity-80 mt-1 hidden md:block">¿Cómo te sientes hoy?</span>
+            </button>
+            <button onclick="changeScreen('breathing')" class="btn-main p-4 rounded-[2rem] text-white group flex flex-col items-center justify-center" style="filter: hue-rotate(90deg);">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">🐻</span>
+                <span data-i18n="respiraOso" class="text-md font-bold block">Respira con el Oso</span>
+                <span data-i18n="respiraOsoDesc" class="text-xs opacity-80 mt-1 hidden md:block">Aprende a calmar tu aire</span>
+            </button>
+            <button onclick="changeScreen('universe')" class="btn-main p-4 rounded-[2rem] text-white group flex flex-col items-center justify-center" style="filter: hue-rotate(200deg);">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">🪐</span>
+                <span data-i18n="universoMagico" class="text-md font-bold block">Universo Mágico</span>
+                <span data-i18n="universoMagicoDesc" class="text-xs opacity-80 mt-1 hidden md:block">Mueve planetas y estrellas</span>
+            </button>
+            <button onclick="changeScreen('sheep')" class="btn-main p-4 rounded-[2rem] text-white group flex flex-col items-center justify-center col-span-2 md:col-span-2" style="filter: hue-rotate(120deg);">
+                <span class="text-4xl mb-2 group-hover:scale-110 transition-transform">🐑</span>
+                <span data-i18n="pradoOvejas" class="text-md font-bold block">Prado de Ovejas</span>
+                <span data-i18n="pradoOvejasDesc" class="text-xs opacity-80 mt-1 hidden md:block">¡Mueve ovejitas al cercado de dormir!</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- JUEGO 1: RUTINA -->
+    <div id="screen-routine" class="hidden fixed inset-0 z-20 p-4 flex flex-col">
+        <header class="flex justify-between items-center p-4">
+            <button onclick="changeScreen('home')" class="glass-card px-6 py-3 font-bold text-lg text-white" data-i18n="inicio">🏠 Inicio</button>
+            <div class="glass-card px-6 py-2">
+                <span class="text-secondary font-bold" data-i18n="progreso">PROGRESO</span>
+                <div class="w-32 h-3 bg-white/20 rounded-full mt-1 overflow-hidden">
+                    <div id="routine-bar" class="h-full bg-green-400 w-0 transition-all duration-500"></div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 flex flex-col md:flex-row items-center justify-center gap-8 max-w-6xl mx-auto w-full">
+            <div id="routine-pool" class="flex flex-wrap justify-center gap-4 md:w-1/2 p-4"></div>
+
+            <div class="flex flex-col items-center gap-6 md:w-1/2">
+                <div id="routine-target" class="drop-target w-64 h-64 rounded-[3rem] flex flex-col items-center justify-center relative">
+                    <span id="target-label" data-i18n="ponloAqui" class="text-xs font-black text-secondary absolute top-8 tracking-[0.2em]">PONLO AQUÍ</span>
+                    <span id="target-emoji" class="text-8xl opacity-30">⭐</span>
+                </div>
+                <div class="text-center glass-card p-6 w-full">
+                    <h2 id="instruction-text" class="text-2xl font-bold text-white mb-2">Cargando...</h2>
+                    <button onclick="speakCurrentInstruction()" class="bg-white/10 hover:bg-white/20 px-4 py-2 rounded-full text-sm flex items-center gap-2 mx-auto transition-colors text-white">
+                        <span data-i18n="escucharDeNuevo">🔊 Escuchar de nuevo</span>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- JUEGO 2: HÁBITOS -->
+    <div id="screen-habits" class="hidden fixed inset-0 z-20 p-4 flex flex-col items-center justify-center">
+        <button onclick="changeScreen('home')" class="absolute top-8 left-8 glass-card px-6 py-3 font-bold text-lg text-white" data-i18n="inicio">🏠 Inicio</button>
+        
+        <div class="text-center mb-12">
+            <h2 data-i18n="ayudaDormir" class="text-4xl md:text-5xl font-magic text-white mb-4">¿Ayuda a dormir?</h2>
+            <div class="glass-card inline-block px-8 py-2 text-secondary font-bold text-xl"><span data-i18n="puntos">Puntos: </span><span id="score-val">0</span></div>
+        </div>
+
+        <div id="habit-card" class="glass-card w-72 h-96 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden transition-all duration-500">
+            <div id="habit-feedback" class="absolute inset-0 z-10 flex items-center justify-center opacity-0 transition-opacity duration-300 pointer-events-none text-6xl"></div>
+            <span id="habit-emoji" class="text-9xl mb-6 drop-shadow-lg">🍭</span>
+            <p id="habit-name" class="text-2xl font-bold leading-tight">Cargando...</p>
+        </div>
+
+        <div id="habit-controls" class="flex gap-12 mt-12">
+            <button id="btn-no" onclick="handleHabitChoice(false)" class="bg-red-500 hover:bg-red-400 w-24 h-24 rounded-full text-4xl shadow-2xl transition-transform active:scale-90 flex items-center justify-center">👎</button>
+            <button id="btn-yes" onclick="handleHabitChoice(true)" class="bg-green-500 hover:bg-green-400 w-24 h-24 rounded-full text-4xl shadow-2xl transition-transform active:scale-90 flex items-center justify-center">👍</button>
+        </div>
+    </div>
+
+    <!-- JUEGO 3: MENÚ DE CUENTOS MÁGICOS -->
+    <div id="screen-stories-menu" class="hidden fixed inset-0 z-20 p-4 flex flex-col items-center justify-center">
+        <button onclick="changeScreen('home')" class="absolute top-8 left-8 glass-card px-6 py-3 font-bold text-lg text-white" data-i18n="inicio">🏠 Inicio</button>
+        
+        <div class="text-center mb-10 max-w-2xl">
+            <h2 data-i18n="cuentosMagicos" class="text-4xl md:text-5xl font-magic text-white mb-4">Cuentos Mágicos 📖</h2>
+            <p data-i18n="cuentosIntro" class="text-lg text-blue-200">Elige una aventura tranquila para relajar tu cuerpo antes de cerrar los ojos.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl px-4">
+            <button onclick="openStory('stars-elf')" class="glass-card p-6 flex items-center gap-6 hover:scale-105 transition-transform text-left">
+                <span class="text-7xl floating">🧚‍♂️</span>
+                <div>
+                    <h3 data-i18n="elDuendecilloEstrellas" class="text-2xl font-bold text-secondary">El Duendecillo de las Estrellas</h3>
+                    <p id="desc-elf-story" data-i18n="descElfStory" class="text-sm text-blue-100 mt-1">Aprende a respirar suavemente junto a un duende mágico.</p>
+                </div>
+            </button>
+            <button onclick="openStory('cozy-forest')" class="glass-card p-6 flex items-center gap-6 hover:scale-105 transition-transform text-left">
+                <span class="text-7xl floating">🌲</span>
+                <div>
+                    <h3 data-i18n="elBosqueDormilon" class="text-2xl font-bold text-secondary">El Bosque Dormilón</h3>
+                    <p id="desc-forest-story" data-i18n="descForestStory" class="text-sm text-blue-100 mt-1">Ayuda a los animalitos del bosque a abrigarse y dormir.</p>
+                </div>
+            </button>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE REPRODUCCIÓN DE CUENTOS -->
+    <div id="screen-story-player" class="hidden fixed inset-0 z-30 p-4 flex flex-col items-center justify-between">
+        <header class="w-full flex justify-between items-center p-4">
+            <button onclick="changeScreen('stories-menu')" class="glass-card px-6 py-3 font-bold text-lg text-white" data-i18n="volver">⬅️ Volver</button>
+            <h2 id="story-player-title" class="text-2xl md:text-3xl font-magic text-secondary">Título del cuento</h2>
+            <div class="w-24"></div>
+        </header>
+
+        <main class="flex-1 w-full max-w-4xl flex flex-col items-center justify-center px-4">
+            <!-- Contenedor del Cuento 1 -->
+            <div id="story-elf-container" class="hidden flex flex-col items-center gap-6 w-full text-center">
+                <div id="elf-interactive-area" class="w-64 h-64 flex items-center justify-center text-[110px] bg-white/5 rounded-full border border-white/10 relative cursor-pointer pulse-slow">
+                    <span id="elf-interactive-item">🧚‍♂️</span>
+                    <span class="absolute text-3xl bottom-2 right-4">⭐</span>
+                </div>
+                <div class="glass-card p-6 max-w-2xl w-full">
+                    <p id="elf-text-box" class="text-xl md:text-2xl font-medium leading-relaxed">...</p>
+                </div>
+                <div class="flex gap-4">
+                    <button id="btn-story-prev" onclick="prevElfPage()" class="glass-card px-6 py-3 text-lg font-bold text-white" data-i18n="anterior">Anterior</button>
+                    <button id="btn-story-next" onclick="nextElfPage()" class="btn-main px-8 py-3 text-lg font-bold rounded-full text-white" data-i18n="siguiente">Siguiente</button>
+                </div>
+            </div>
+
+            <!-- Contenedor del Cuento 2 -->
+            <div id="story-forest-container" class="hidden flex flex-col items-center gap-8 w-full">
+                <p data-i18n="ayudarDormirAnimales" class="text-lg md:text-xl text-blue-100 text-center glass-card px-6 py-3 mb-4">Haz clic en cada animalito para ayudarle a dormir y escuchar su historia:</p>
+                
+                <div class="grid grid-cols-3 gap-6 w-full max-w-3xl">
+                    <button onclick="clickForestAnimal('bear')" id="animal-bear" class="glass-card p-6 flex flex-col items-center justify-center hover:scale-110 transition-transform relative">
+                        <span id="bear-emoji" class="text-6xl md:text-8xl transition-all">🐻</span>
+                        <span id="bear-name-lbl" class="text-lg md:text-xl font-bold mt-2 text-secondary text-center">Osito Martín</span>
+                        <span id="bear-state" class="text-sm text-blue-300 mt-1">Despierto</span>
+                    </button>
+                    <button onclick="clickForestAnimal('owl')" id="animal-owl" class="glass-card p-6 flex flex-col items-center justify-center hover:scale-110 transition-transform relative">
+                        <span id="owl-emoji" class="text-6xl md:text-8xl transition-all">🦉</span>
+                        <span id="owl-name-lbl" class="text-lg md:text-xl font-bold mt-2 text-secondary text-center">Búho Sabio</span>
+                        <span id="owl-state" class="text-sm text-blue-300 mt-1">Despierto</span>
+                    </button>
+                    <button onclick="clickForestAnimal('bunny')" id="animal-bunny" class="glass-card p-6 flex flex-col items-center justify-center hover:scale-110 transition-transform relative">
+                        <span id="bunny-emoji" class="text-6xl md:text-8xl transition-all">🐰</span>
+                        <span id="bunny-name-lbl" class="text-lg md:text-xl font-bold mt-2 text-secondary text-center">Conejita Lola</span>
+                        <span id="bunny-state" class="text-sm text-blue-300 mt-1">Despierta</span>
+                    </button>
+                </div>
+
+                <div class="glass-card p-6 max-w-2xl w-full text-center min-h-[140px] flex items-center justify-center">
+                    <p id="forest-text-box" data-i18n="margaritaPrimero" class="text-xl md:text-2xl font-medium leading-relaxed">¿A quién ayudaremos primero?</p>
+                </div>
+            </div>
+        </main>
+        <div class="h-8"></div>
+    </div>
+
+    <!-- PESTAÑA: CARAS DE EMOCIONES -->
+    <div id="screen-emotions" class="hidden fixed inset-0 z-20 p-4 flex flex-col items-center justify-center">
+        <button onclick="changeScreen('home')" class="absolute top-8 left-8 glass-card px-6 py-3 font-bold text-lg text-white" data-i18n="inicio">🏠 Inicio</button>
+        
+        <div class="text-center mb-8 max-w-2xl">
+            <h2 data-i18n="comoTeSientes" class="text-4xl md:text-5xl font-magic text-white mb-2">¿Cómo te sientes hoy? 😊</h2>
+            <p data-i18n="caritaParecida" class="text-lg text-blue-200">Pulsa en la carita que más se parezca a cómo te sientes en este momento.</p>
+        </div>
+
+        <div class="grid grid-cols-3 md:grid-cols-6 gap-6 max-w-4xl w-full px-4 mb-8">
+            <button onclick="selectEmotion('happy')" class="glass-card p-4 hover:scale-110 transition-transform flex flex-col items-center">
+                <span class="text-6xl mb-2 floating">😊</span>
+                <span id="lbl-happy" data-i18n="lblHappy" class="font-bold text-green-300">Feliz</span>
+            </button>
+            <button onclick="selectEmotion('tired')" class="glass-card p-4 hover:scale-110 transition-transform flex flex-col items-center">
+                <span class="text-6xl mb-2 floating" style="animation-delay: 0.5s;">😴</span>
+                <span id="lbl-tired" data-i18n="lblTired" class="font-bold text-yellow-300">Cansado</span>
+            </button>
+            <button onclick="selectEmotion('calm')" class="glass-card p-4 hover:scale-110 transition-transform flex flex-col items-center">
+                <span class="text-6xl mb-2 floating" style="animation-delay: 1s;">😌</span>
+                <span id="lbl-calm" data-i18n="lblCalm" class="font-bold text-blue-300">Calmado</span>
+            </button>
+            <button onclick="selectEmotion('sad')" class="glass-card p-4 hover:scale-110 transition-transform flex flex-col items-center">
+                <span class="text-6xl mb-2 floating" style="animation-delay: 1.5s;">😢</span>
+                <span id="lbl-sad" data-i18n="lblSad" class="font-bold text-indigo-300">Triste</span>
+            </button>
+            <button onclick="selectEmotion('angry')" class="glass-card p-4 hover:scale-110 transition-transform flex flex-col items-center">
+                <span class="text-6xl mb-2 floating" style="animation-delay: 2s;">😡</span>
+                <span id="lbl-angry" data-i18n="lblAngry" class="font-bold text-red-400">Enfadado</span>
+            </button>
+            <button onclick="selectEmotion('scared')" class="glass-card p-4 hover:scale-110 transition-transform flex flex-col items-center">
+                <span class="text-6xl mb-2 floating" style="animation-delay: 2.5s;">🥺</span>
+                <span id="lbl-scared" data-i18n="lblScared" class="font-bold text-purple-300">Miedo</span>
+            </button>
+        </div>
+
+        <div class="glass-card p-6 max-w-2xl w-full text-center min-h-[140px] flex items-center justify-center flex-col">
+            <div id="emotion-feedback-bubble" data-i18n="pulsaCaritaHablemos" class="text-xl md:text-2xl font-medium leading-relaxed text-blue-100">
+                ¡Pulsa una de las caras de arriba para que hablemos sobre cómo te sientes!
+            </div>
+        </div>
+    </div>
+
+    <!-- PESTAÑA: RESPIRACIÓN CON EL OSITO -->
+    <div id="screen-breathing" class="hidden fixed inset-0 z-20 p-4 flex flex-col items-center justify-center">
+        <button onclick="changeScreen('home')" class="absolute top-8 left-8 glass-card px-6 py-3 font-bold text-lg text-white" data-i18n="inicio">🏠 Inicio</button>
+
+        <div class="text-center mb-8 max-w-2xl">
+            <h2 data-i18n="respiraOsoMartin" class="text-4xl md:text-5xl font-magic text-white mb-2">Respira con el Osito Martín 🐻</h2>
+            <p data-i18n="sigueRitmo" class="text-lg text-blue-200">Sigue el ritmo del osito para llenar tu cuerpo de paz.</p>
+        </div>
+
+        <div class="flex flex-col items-center justify-center gap-8">
+            <div id="breath-bear-graphic" class="bear-head-container w-64 h-64 relative flex items-center justify-center">
+                <div class="absolute w-16 h-16 bg-amber-800 rounded-full -top-2 left-6 border-4 border-amber-900"></div>
+                <div class="absolute w-16 h-16 bg-amber-800 rounded-full -top-2 right-6 border-4 border-amber-900"></div>
+                <div class="w-56 h-56 bg-amber-700 rounded-full border-4 border-amber-900 flex flex-col items-center justify-center relative shadow-2xl">
+                    <div class="flex gap-16 -mt-8">
+                        <div class="w-5 h-5 bg-slate-900 rounded-full relative">
+                            <div class="w-2 h-2 bg-white rounded-full absolute top-0.5 left-0.5"></div>
+                        </div>
+                        <div class="w-5 h-5 bg-slate-900 rounded-full relative">
+                            <div class="w-2 h-2 bg-white rounded-full absolute top-0.5 left-0.5"></div>
+                        </div>
+                    </div>
+                    <div id="bear-cheek-l" class="bear-cheek absolute w-10 h-10 bg-rose-400/50 rounded-full left-6 top-28 filter blur-[2px]"></div>
+                    <div id="bear-cheek-r" class="bear-cheek absolute w-10 h-10 bg-rose-400/50 rounded-full right-6 top-28 filter blur-[2px]"></div>
+                    <div class="w-24 h-16 bg-amber-100 rounded-full mt-4 flex flex-col items-center justify-center shadow-inner">
+                        <div class="w-8 h-5 bg-slate-900 rounded-full -mt-2"></div>
+                        <div class="w-1 h-4 bg-slate-900 mt-0.5"></div>
+                        <div class="w-6 h-2 border-b-2 border-slate-900 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card px-8 py-4 text-center min-w-[300px]">
+                <span id="breath-status-text" data-i18n="listo" class="text-3xl font-bold text-yellow-200 block mb-1">¿Listo?</span>
+                <span id="breath-sub-text" data-i18n="breathSubStart" class="text-sm text-blue-200">Pulsa el botón de abajo para empezar</span>
+            </div>
+
+            <button id="btn-start-breath" onclick="toggleBreathingCycle()" class="btn-main px-8 py-4 rounded-full text-xl font-bold text-white shadow-lg" data-i18n="comenzarRespirar">
+                ✨ Empezar a Respirar
+            </button>
+        </div>
+    </div>
+
+    <!-- PESTAÑA: JUEGO DEL UNIVERSO INTERACTIVO -->
+    <div id="screen-universe" class="hidden fixed inset-0 z-20 p-4 flex flex-col">
+        <header class="flex justify-between items-center p-4">
+            <button onclick="changeScreen('home')" class="glass-card px-6 py-3 font-bold text-lg text-white z-50" data-i18n="inicio">🏠 Inicio</button>
+            <h2 data-i18n="miUniversoMagico" class="text-2xl md:text-4xl font-magic text-secondary drop-shadow-md">Mi Universo Mágico 🪐</h2>
+            <button onclick="resetUniverse()" class="glass-card px-6 py-3 font-bold text-lg text-white z-50" data-i18n="reiniciar">🔄 Reiniciar</button>
+        </header>
+
+        <p data-i18n="tocaArrastraPlanetas" class="text-sm md:text-lg text-blue-200 text-center mb-2">¡Toca y arrastra los planetas y las estrellas para crear tu propio espacio de ensueño!</p>
+
+        <main id="universe-sandbox" class="flex-1 w-full bg-slate-950/60 rounded-[3rem] border border-white/15 relative overflow-hidden shadow-inner cursor-default">
+            <!-- Objetos espaciales inyectados dinámicamente -->
+        </main>
+    </div>
+
+    <!-- PESTAÑA: EL PRADO DE LAS OVEJAS -->
+    <div id="screen-sheep" class="hidden fixed inset-0 z-20 p-4 flex flex-col">
+        <header class="flex justify-between items-center p-4">
+            <button onclick="changeScreen('home')" class="glass-card px-6 py-3 font-bold text-lg text-white z-50" data-i18n="inicio">🏠 Inicio</button>
+            <h2 data-i18n="elPradoOvejas" class="text-2xl md:text-4xl font-magic text-secondary drop-shadow-md">El Prado de las Ovejas 🐑</h2>
+            <button onclick="resetSheepFarm()" class="glass-card px-6 py-3 font-bold text-lg text-white z-50" data-i18n="reiniciar">🔄 Reiniciar</button>
+        </header>
+
+        <p data-i18n="tocaMueveOvejitas" class="text-sm md:text-lg text-blue-200 text-center mb-2">¡Toca y mueve a las ovejitas para llevarlas al cercado de descanso! Escucharás su tierno balido.</p>
+
+        <main id="sheep-meadow" class="flex-1 w-full bg-gradient-to-b from-emerald-800 to-green-950 rounded-[3rem] border border-emerald-600/40 relative overflow-hidden shadow-2xl cursor-default">
+            
+            <!-- Corral/Recinto Vallado de Madera Visual -->
+            <div id="sheep-corral" class="absolute bottom-6 right-6 w-56 h-44 bg-amber-900/20 rounded-3xl flex flex-col items-center justify-center pointer-events-none border-4 border-amber-800 shadow-2xl z-10">
+                <div class="absolute -top-3 left-2 right-2 flex justify-between text-xl pointer-events-none"><span>🪵</span><span>🪵</span><span>🪵</span><span>🪵</span></div>
+                <div class="absolute -bottom-3 left-2 right-2 flex justify-between text-xl pointer-events-none"><span>🪵</span><span>🪵</span><span>🪵</span><span>🪵</span></div>
+                <div class="absolute top-2 bottom-2 -left-3 flex flex-col justify-between text-xl pointer-events-none"><span>🪵</span><span>🪵</span><span>🪵</span></div>
+                <div class="absolute top-2 bottom-2 -right-3 flex flex-col justify-between text-xl pointer-events-none"><span>🪵</span><span>🪵</span><span>🪵</span></div>
+
+                <span data-i18n="cercadoSueno" class="text-xs font-black text-amber-200 tracking-[0.2em] mb-1 z-20">CERCADO SUEÑO</span>
+                <span class="text-4xl text-center z-20">🌾😴✨</span>
+            </div>
+        </main>
+    </div>
+
+    <!-- PANTALLA VICTORIA -->
+    <div id="screen-win" class="hidden fixed inset-0 z-50 bg-indigo-900 flex flex-col items-center justify-center text-center p-8">
+        <div class="floating text-9xl mb-8">👑</div>
+        <h2 class="text-6xl font-magic text-secondary mb-4" data-i18n="loLograste">¡LO LOGRASTE!</h2>
+        <p id="win-msg" class="text-2xl text-white max-w-xl mb-12 leading-relaxed"></p>
+        <button onclick="changeScreen('home')" class="btn-main px-12 py-5 rounded-full text-2xl font-bold text-white" data-i18n="volverIsla">Volver a la Isla</button>
+    </div>
+
+    <script>
+        // CONFIGURACIÓN DE TRADUCCIONES COMPLETAS CORREGIDAS EN CA
+        const TRANSLATIONS = {
+            es: {
+                routineSteps: [
+                    { id: 1, title: "Recoger juguetes", icon: "🧸", audio: "¡Misión uno! Vamos a recoger todos los juguetes. Así, cuando nos despertemos mañana, todo estará ordenado y seremos muy felices." },
+                    { id: 2, title: "Cenar sano", icon: "🥣", audio: "Ahora toca cenar algo rico y saludable. Una cena ligera ayuda a que nuestra tripa no trabaje demasiado mientras dormimos." },
+                    { id: 3, title: "Ducha calentita", icon: "🛁", audio: "¡Al agua! Una ducha con agua templada relaja nuestros músculos y nos quita el cansancio de todo el día." },
+                    { id: 4, title: "Ponerse el pijama", icon: "👕", audio: "Buscamos nuestro pijama más suave. Estar cómodos es fundamental para que el sueño llegue rápido." },
+                    { id: 5, title: "Dientes limpios", icon: "🪥", audio: "¡Es muy importante lavarse los dientes! A cepillar para que queden blancos y brillantes. Los bichitos de los dientes se van cuando nos cepillamos bien." },
+                    { id: 6, title: "Un cuento mágico", icon: "📖", audio: "Leemos un cuento juntos. Escuchar una historia bonita hace que nuestra mente se relaje y empiece a soñar cosas lindas." },
+                    { id: 7, title: "A la camita", icon: "🛌", audio: "Para terminar, nos metemos en la cama, cerramos los ojos y respiramos despacio. ¡Dulces sueños, pequeño explorador!" }
+                ],
+                habitsList: [
+                    { name: "Ver pantallas tarde", emoji: "📱", good: false, msg: "Ver pantallas antes de dormir hace que nos cueste mucho más descansar porque su luz engaña a nuestro cerebro." },
+                    { name: "Música tranquila", emoji: "🎶", good: true, msg: "La música suave y las canciones de cuna calman nuestro corazón y nos ayudan a entrar en un sueño profundo." },
+                    { name: "Luz de noche suave", emoji: "💡", good: true, msg: "Una luz de noche suave nos ayuda a no tener miedo y a sentirnos muy seguros en nuestra habitación." },
+                    { name: "Saltar en la cama", emoji: "🦘", good: false, msg: "Si saltamos y jugamos fuerte, el cuerpo se pone muy nervioso y con mucha energía antes de dormir." },
+                    { name: "Habitación fresca", emoji: "🌬️", good: true, msg: "Estar fresquitos y en un sitio cómodo ayuda a que nuestro cuerpo descanse mejor durante toda la noche." },
+                    { name: "Beber refrescos", emoji: "🥤", good: false, msg: "Los refrescos tienen mucho azúcar que nos pone muy activos. Es mejor beber agua o leche tibia." }
+                ],
+                elfPages: [
+                    {
+                        emoji: "🧚‍♂️",
+                        text: "Había una vez un pequeño duendecillo mágico que vivía sobre una nube flotante cerca de la luna. Él siempre ayudaba a las estrellas a encender su luz antes de descansar.",
+                        audio: "Había una vez un pequeño duendecillo mágico que vivía sobre una nube flotante cerca de la luna. Él siempre ayudaba a las estrellas a encender su luz antes de descansar."
+                    },
+                    {
+                        emoji: "🌬️",
+                        text: "Para preparar su magia, el duendecillo respiraba muy despacio. Inspira aire por la nariz lentamente... siente cómo se llena tu barriguita... y ahora suéltalo muy despacio por la boca... ¡Excelente!",
+                        audio: "Para preparar su magia, el duendecillo respiraba muy despacio. Inspira aire por la nariz lentamente... siente cómo se llena tu barriguita... y ahora suéltalo muy despacio por la boca... Excelente."
+                    },
+                    {
+                        emoji: "✨",
+                        text: "Con cada respiración tranquila, un caminito de purpurina brillante aparecía sobre el cielo. El duendecillo atrapaba las estrellas más pequeñitas con suavidad para acunarlas.",
+                        audio: "Con cada respiración tranquila, un caminito de purpurina brillante aparecía sobre el cielo. El duendecillo atrapaba las estrellas más pequeñitas con suavidad para acunarlas."
+                    },
+                    {
+                        emoji: "🛌",
+                        text: "Cuando todas las estrellas estaban dormidas, el duendecillo se acurrucaba en su cama de nubes de algodón, cerraba sus ojitos mágicos y descansaba hasta el día siguiente. ¡Dulces sueños!",
+                        audio: "Cuando todas las estrellas estaban dormidas, el duendecillo se acurrucaba en su cama de nubes de algodón, cerraba sus ojitos mágicos y descansaba hasta el día siguiente. Dulces sueños."
+                    }
+                ],
+                forestAnimals: {
+                    bear: {
+                        name: "Osito Martín",
+                        emojiAwake: "🐻",
+                        emojiAsleep: "🐻💤🛌",
+                        yawnEmoji: "🥱🐻",
+                        msg: "¡El Osito Martín está muy cansadito de correr por la montaña! Ahora se abriga bien con su manta suave en su cueva templada, cierra los ojos muy despacio y sueña con tarros de miel deliciosa.",
+                        audio: "El Osito Martín está muy cansadito de correr por la montaña. Ahora se abriga bien con su manta suave en su cueva templada, cierra los ojos muy despacio y sueña con tarros de miel deliciosa."
+                    },
+                    owl: {
+                        name: "Búho Sabio",
+                        emojiAwake: "🦉",
+                        emojiAsleep: "🦉💤🌳",
+                        yawnEmoji: "🥱🦉",
+                        msg: "El Búho Sabio ha estado vigilando el bosque todo el día. Se acurruca entre las hojas tiernas de una rama fuerte del gran árbol, apoya su cabecita y se queda dormido mientras la suave brisa canta.",
+                        audio: "El Búho Sabio ha estado vigilando el bosque todo el día. Se acurruca entre las hojas tiernas de una rama fuerte del gran árbol, apoya su cabecita y se queda dormido mientras la suave brisa canta."
+                    },
+                    bunny: {
+                        name: "Conejita Lola",
+                        emojiAwake: "🐰",
+                        emojiAsleep: "🐰💤🛌",
+                        yawnEmoji: "🥱🐰",
+                        msg: "A la Conejita Lola ya le pesan mucho las orejitas de tanto saltar. Se mete dentro de su madriguera calentita sobre una almohada de hojas suaves y se queda dormida pensando en campos floridos.",
+                        audio: "A la Conejita Lola ya le pesan mucho las orejitas de tanto saltar. Se mete dentro de su madriguera calentita sobre una almohada de hojas suaves y se queda dormida pensando en campos floridos."
+                    }
+                },
+                emotionsMap: {
+                    happy: {
+                        title: "Feliz 😊",
+                        audio: "¡Qué alegría! Sentirse feliz es precioso. Hoy vas a tener unos sueños hermosos y llenos de colores. Estás súper preparado para descansar.",
+                        msg: "¡Qué maravilla! Que esa felicidad te acompañe en tus dulces sueños esta noche. Estás listo para descansar."
+                    },
+                    tired: {
+                        title: "Cansado 😴",
+                        audio: "Es completamente normal estar cansado después de jugar y aprender tanto hoy. Tu camita te espera con un abrazo gigante y suave.",
+                        msg: "Has hecho muchas cosas increíbles hoy. Es momento de que tu cuerpo y mente tengan un gran descanso."
+                    },
+                    calm: {
+                        title: "Calmado 😌",
+                        audio: "Estar en calma es fantástico. Siente cómo tu respiración es suave y tranquila. Estás listo para flotar suavemente hacia el sueño.",
+                        msg: "Tu corazón la te despacio y estás en paz. ¡Vas a dormir estupendamente bien!"
+                    },
+                    sad: {
+                        title: "Triste 😢",
+                        audio: "No pasa nada por estar triste a veces, pequeño explorador. El hada de los sueños te manda un abrazo de algodón. Mañana será un día brillante.",
+                        msg: "Recuerda que no estás solo y que mañana saldrá un nuevo sol lleno de juegos. Respira hondo y descansa."
+                    },
+                    angry: {
+                        title: "Enfadado 😡",
+                        audio: "Si sientes enfado, respira despacito junto a mí. Imagina que tu enfado es una pompa de jabón y soplas fuerte para ver cómo se va volando.",
+                        msg: "Toma aire despacio... Suéltalo... Deja que el enfado se marche lejos y descansa tranquilo."
+                    },
+                    scared: {
+                        title: "Con miedo 🥺",
+                        audio: "No tengas miedo. Estás muy protegido y seguro en tu habitación. Las estrellitas mágicas te cuidan desde el cielo y la luna te alumbra.",
+                        msg: "Eres muy valiente. Tu camita es un refugio súper seguro. Cierra los ojos despacio, que estamos aquí contigo."
+                    }
+                },
+                ui: {
+                    title: "LA ISLA DE <br><span class=\"text-secondary\">LOS SUEÑOS</span>",
+                    subtitle: "Un viaje mágico hacia el descanso",
+                    caminoMagico: "El Camino Mágico",
+                    caminoMagicoDesc: "Ordena los pasos de la noche",
+                    secretosSueno: "Secretos del Sueño",
+                    secretosSuenoDesc: "Elige lo que te da superpoderes",
+                    cuentosMagicos: "Cuentos Mágicos",
+                    cuentosMagicosDesc: "Relájate y escucha historias bonitas",
+                    misEmociones: "Mis Emociones",
+                    misEmocionesDesc: "¿Cómo te sientes hoy?",
+                    respiraOso: "Respira con el Oso",
+                    respiraOsoDesc: "Aprende a calmar tu aire",
+                    universoMagico: "Universo Mágico",
+                    universoMagicoDesc: "Mueve planetas y estrellas",
+                    pradoOvejas: "Prado de Ovejas",
+                    pradoOvejasDesc: "¡Mueve ovejitas al cercado de dormir!",
+                    inicio: "🏠 Inicio",
+                    progreso: "PROGRESO",
+                    ponloAqui: "PONLO AQUÍ",
+                    escucharDeNuevo: "🔊 Escuchar de nuevo",
+                    ayudaDormir: "¿Ayuda a dormir?",
+                    puntos: "Puntos: ",
+                    volver: "⬅️ Volver",
+                    anterior: "Anterior",
+                    siguiente: "Siguiente",
+                    ayudarDormirAnimales: "Haz clic en cada animalito para ayudarle a dormir y escuchar su historia:",
+                    margaritaPrimero: "¿A quién ayudaremos primero?",
+                    comoTeSientes: "¿Cómo te sientes hoy? 😊",
+                    caritaParecida: "Pulsa en la carita que más se parezca a cómo te sientes en este momento.",
+                    pulsaCaritaHablemos: "¡Pulsa una de las caras de arriba para que hablemos sobre cómo te sientes!",
+                    respiraOsoMartin: "Respira con el Osito Martín 🐻",
+                    sigueRitmo: "Sigue el ritmo del osito para llenar tu cuerpo de paz.",
+                    listo: "¿Listo?",
+                    breathSubStart: "Pulsa el botón de abajo para empezar",
+                    comenzarRespirar: "✨ Empezar a Respirar",
+                    detenerEjercicio: "🛑 Detener Ejercicio",
+                    miUniversoMagico: "Mi Universo Mágico 🪐",
+                    tocaArrastraPlanetas: "¡Toca y arrastra los planetas y las estrellas para crear tu propio espacio de ensueño!",
+                    reiniciar: "🔄 Reiniciar",
+                    elPradoOvejas: "El Prado de las Ovejas 🐑",
+                    tocaMueveOvejitas: "¡Toca y mueve a las ovejitas para llevarlas al cercado de descanso! Escucharás su tierno balido.",
+                    cercadoSueno: "CERCADO SUEÑO",
+                    volverIsla: "Volver a la Isla",
+                    cuentosIntro: "Elige una aventura tranquila para relajar tu cuerpo antes de cerrar los ojos.",
+                    descElfStory: "Aprende a respirar suavemente junto a un duende mágico.",
+                    descForestStory: "Ayuda a los animalitos del bosque a abrigarse y dormir.",
+                    lblHappy: "Feliz",
+                    lblTired: "Cansado",
+                    lblCalm: "Calmado",
+                    lblSad: "Triste",
+                    lblAngry: "Enfadado",
+                    lblScared: "Miedo",
+                    stateDespierto: "Despierto",
+                    stateDespierta: "Despierta",
+                    stateDurmiendo: "Durmiendo... 💤",
+                    loLograste: "¡LO LOGRASTE!",
+                    bienvenidoCaminoMagico: "Vamos a ver qué tenemos que hacer para tener unos dulces sueños. El primer paso es: ",
+                    congratsArray: ["¡Eso es! ", "¡Genial! ", "¡Perfecto! ", "¡Muy bien! "],
+                    connectorsArray: ["Ahora toca: ", "Siguiente: ", "Después: ", "Y ahora: "],
+                    felicidadesCompletado: "¡Felicidades! Has completado el camino mágico para dormir.",
+                    esoNoVaAhora: "Ese no es el paso correcto ahora. Busca: ",
+                    vamosAVerAyudaDormir: "Vamos a ver lo que nos puede ayudar a dormir.",
+                    ayudaDormirPregunta: "¿{name} ayuda a dormir?",
+                    prefixesArray: ["¡Perfecto! ", "¡Muy bien! ", "¡Eso es! "],
+                    conseguistePuntos: "¡Genial! Conseguiste {score} puntos.",
+                    elDuendecilloEstrellas: "El Duendecillo de las Estrellas",
+                    elBosqueDormilon: "El Bosque Dormilón",
+                    bosqueDormilonIntro: "Haz clic en un animalito del bosc para ayudarle a dormir y escuchar su historia.",
+                    todosAnimalitosDurmiendo: "¡Todos los animalitos del bosque están dormidos ahora!",
+                    todosAnimalitosFelices: "¡Gracias por abrigar y ayudar a descansar a los animalitos del bosque! Que pases una noche fantástica.",
+                    comoTeSientesHoyPregunta: "¿Cómo te sientes hoy? Pulsa la carita que más se parezca a ti.",
+                    explicacionRespiracionOso: "Vamos a respirar con el Osito Martín. Toma aire suavemente cuando el osito se haga grande, aguántalo y suéltalo despacio cuando se haga pequeñito.",
+                    faseInhala: "Toma Aire 🌬️",
+                    faseInhalaSub: "Llena tu pancita lentamente...",
+                    faseManten: "Mantén el Aire 🎈",
+                    faseMantenSub: "Aguántalo un momento...",
+                    faseExhala: "Suelto el Aire 🍃",
+                    faseExhalaSub: "Sácalo despacio y relájate...",
+                    pradoOvejasIntro: "¡Bienvenido al Prado de las Ovejas! Mueve las ovejitas y llévalas al tancado de dormir para que descansen plácidamente.",
+                    allSheepAsleepSuccess: "¡Has llevado a todas las ovejitas al cercado de descanso! Ahora todas duermen plácidamente."
+                }
+            },
+            ca: {
+                routineSteps: [
+                    { id: 1, title: "Endreçar les joguines", icon: "🧸", audio: "Primera missió! Anem a endreçar totes les joguines. Així, demà al matí quan ens despertem, tot estarà ordenat i estarem molt contents." },
+                    { id: 2, title: "Sopar saludable", icon: "🥣", audio: "Ara toca fer un sopar saludable i molt bo. Un sopar lleuger ajuda que la nostra panxeta no hagi de treballar gaire mentre dormim." },
+                    { id: 3, title: "Dutxa calenteta", icon: "🛁", audio: "A l'aigua! Una dutxa amb aigua calenteta ens relaxa els músculs i s'emporta el cansament de tot el dia." },
+                    { id: 4, title: "Posar-se el pijama", icon: "👕", audio: "Busquem el nostre pijama més suau. Estar ben còmodes és molt important perquè ens vingui la son de seguida." },
+                    { id: 5, title: "Rentar-se les dents", icon: "🪥", audio: "És molt important rentar-se les dents! Els hi farem un bon raspallat perquè quedin ben netes i brillants." },
+                    { id: 6, title: "Un conte màgic", icon: "📖", audio: "Llegim un conte junts! Escoltat una història bonica fa que la ment es relaxi i comencem a somiar coses precioses." },
+                    { id: 7, title: "Anar al llitet", icon: "🛌", audio: "I per acabar, ens fiquem al llit, tanquem els ulls i respirem a poc a poc. Dolços somnis, petit explorador!" }
+                ],
+                habitsList: [
+                    { name: "Mirar pantalles tard", emoji: "📱", good: false, msg: "Mirar pantalles abans de dormir fa que ens costi molt més descansar perquè la seva llum és tan potent que confon el nostre cervell." },
+                    { name: "Música tranquil·la", emoji: "🎶", good: true, msg: "La música suau i les cançons de bressol calmen el nostre cor i ens ajuden a agafar un son molt profund." },
+                    { name: "Llum de nit suau", emoji: "💡", good: true, msg: "Una llum de nit suau de color càlid ens ajuda a no tenir por i a sentir-nos molt segurs a la nostra habitació." },
+                    { name: "Saltar al llit", emoji: "🦘", good: false, msg: "Si saltem i juguem fort abans d'anar a dormir, el nostre cos s'activa i es posa molt nerviós i actiu." },
+                    { name: "Habitació fresca", emoji: "🌬️", good: true, msg: "Al nostre cos li agrada dormir en un lloc on no faci gaire calor. Estar fresquets ens ajuda a descansar molt millor." },
+                    { name: "Beure refrescos", emoji: "🥤", good: false, msg: "Els refrescos tenen molt de sucre que ens posa molt actius i inquiets. És millor beure aigua o llet tibant." }
+                ],
+                elfPages: [
+                    {
+                        emoji: "🧚‍♂️",
+                        text: "Hi havia una vegada un petit follet màgic que vivia dalt d'un núvol que flotava prop de la lluna. Ell sempre ajudava les estrelles a encendre la seva llum abans d'anar a dormir.",
+                        audio: "Hi havia una vegada un petit follet màgic que vivia dalt d'un núvol que flotava prop de la lluna. Ell sempre ajudava les estrelles a encendre la seva llum abans d'anar a dormir."
+                    },
+                    {
+                        emoji: "🌬️",
+                        text: "Per preparar la seva màgia, el follet respirava molt a poc a poc. Agafa aire pel nas lentament... sent com s'omple la teva panxeta... i ara treu-lo molt a poc a poc per la boca... Molt bé!",
+                        audio: "Per preparar la seva màgia, el follet respirava molt a poc a poc. Agafa aire pel nas lentament... sent com s'omple la teva panxeta... i ara treu-lo molt a poc a poc per la boca... Molt bé!"
+                    },
+                    {
+                        emoji: "✨",
+                        text: "Amb cada respiració tranquil·la, un caminet de purpurina brillant apareixia al cel. El follet agafava les estrelles més petites amb molta cura per bressolar-les.",
+                        audio: "Amb cada respiració tranquil·la, un caminet de purpurina brillant apareixia al cel. El follet agafava les estrelles més petites amb molta cura per bressolar-les."
+                    },
+                    {
+                        emoji: "🛌",
+                        text: "Quan totes les estrelles ja estaven adormides, el follet s'acurrucava al seu llit de cotó-en-pèl, tancava els seus ullets màgics i descansava fins a l'endemà. Dolços somnis!",
+                        audio: "Quan totes les estrelles ja estaven adormides, el follet s'acurrucava al seu llit de cotó-en-pèl, tancava els seus ullets màgics i descansava fins a l'endemà. Dolços somnis!"
+                    }
+                ],
+                forestAnimals: {
+                    bear: {
+                        name: "Osset Martí",
+                        emojiAwake: "🐻",
+                        emojiAsleep: "🐻💤🛌",
+                        yawnEmoji: "🥱🐻",
+                        msg: "L'Osset Martí està molt cansat de córrer i jugar per la muntanya! Ara s'abriga molt bé amb la seva manta suau a la seva cova calenteta, tanca els ulls molt a poc a poc i somia amb un pot de mel deliciosa.",
+                        audio: "L'Osset Martí està molt cansat de córrer i jugar per la muntanya. Ara s'abriga molt bé amb la seva manta suau a la seva cova calenteta, tanca els ulls molt a poc a poc i somia con un pot de mel deliciosa."
+                    },
+                    owl: {
+                        name: "Mussol Savi",
+                        emojiAwake: "🦉",
+                        emojiAsleep: "🦉💤🌳",
+                        yawnEmoji: "🥱🦉",
+                        msg: "El Mussol Savi ha estat vigilant el bosc durant tot el dia. S'aclofa entre les fulles tendres d'una branca del gran arbre, recolza el seu capet i es queda adormit mentre la brisa canta una melodia suau.",
+                        audio: "El Mussol Savi ha estat vigilant el bosc durant tot el dia. S'aclofa entre les fulles tendres d'una branca del gran arbre, recolza el seu capet i es queda adormit mentre la brisa canta una melodia suau."
+                    },
+                    bunny: {
+                        name: "Conilleta Lola",
+                        emojiAwake: "🐰",
+                        emojiAsleep: "🐰💤🛌",
+                        yawnEmoji: "🥱🐰",
+                        msg: "A la Conilleta Lola ja li pesen molt les orelles de tant de saltar. Es fica dins del seu cau calentet sobre un coixí de flors suaus i es queda adormida pensant en camps plens de flors.",
+                        audio: "A la Conilleta Lola ja li pesen molt les orelles de tant de saltar. Es fica dins del seu cau calentet sobre un coixí de flors suaus i es queda adormida pensant en camps plens de flors."
+                    }
+                },
+                emotionsMap: {
+                    happy: {
+                        title: "Feliç 😊",
+                        audio: "Quina alegria! Sentir-se feliç és preciós. Avui tindràs uns somnis de colors preciosos i podràs descansar molt bé.",
+                        msg: "Quina meravella! Que aquesta felicitat t'acompanyi en els teus dolços somnis aquesta nit. Estàs ben preparat per descansar."
+                    },
+                    tired: {
+                        title: "Cansat 😴",
+                        audio: "És del tot normal estar cansat després d'un dia ple de jocs i d'aprendre coses noves. El teu llitet t'espera amb una abraçada molt dolça.",
+                        msg: "Has fet moltíssimes coses avui. És moment que el teu cos i la teva ment tinguin un descans molt merescut."
+                    },
+                    calm: {
+                        title: "Calmat 😌",
+                        audio: "Estar calmat és fantàstic! Sent com la teva respiració és suau i tranquil·la. Ja estàs a punt per volar cap al món dels somnis.",
+                        msg: "El teu cor batega a poc a poc i estàs en pau. Dormiràs d'allò més bé aquesta nit!"
+                    },
+                    sad: {
+                        title: "Trist 😢",
+                        audio: "No passa res per estar trist de vegades, petit explorador. La fada dels somnis t'envia una abraçada de cotó molt suau. Demà serà un dia brillant.",
+                        msg: "Recorda que mai estàs sol i que demà sortirà un sol nou ple d'aventures per compartir. Respira fons i descansa."
+                    },
+                    angry: {
+                        title: "Enfadat 😡",
+                        audio: "Si sents ràbia o estàs enfadat, respira a poc a poc amb mi. Imagina que el teu enuig és una bombolla de sabó i bufes ben fort perquè se'n vagi ben lluny.",
+                        msg: "Agafa aire a poc a poc... Deixa'l anar... Deixa que la ràbia marxi ben lluny de tu i descansa tranquil."
+                    },
+                    scared: {
+                        title: "Amb por 🥺",
+                        audio: "No tinguis por. Estàs molt segur i protegit a la teva habitació. Les estrelles et cuiden des del cel i la lluna t'il·lumina amb amor.",
+                        msg: "Ets un explorador molt valent. El teu llitet és un refugi fantàstic i segur. Tanca els ulls tranquil, que som aquí al teu costat."
+                    }
+                },
+                ui: {
+                    title: "L'ILLA DELS <br><span class=\"text-secondary\">SOMNIS</span>",
+                    subtitle: "Un viatge màgic cap al descans",
+                    caminoMagico: "El Camí Màgic",
+                    caminoMagicoDesc: "Ordena els passos de la nit",
+                    secretosSueno: "Secrets del Son",
+                    secretosSuenoDesc: "Tria el que et dona superpoders",
+                    cuentosMagicos: "Contes Màgics",
+                    cuentosMagicosDesc: "Relaxa't i escolta històries boniques",
+                    misEmociones: "Les meves Emocions",
+                    misEmocionesDesc: "Com et sents avui?",
+                    respiraOso: "Respira amb l'Os",
+                    respiraOsoDesc: "Aprèn a calmar la teva respiració",
+                    universoMagico: "Univers Màgic",
+                    universoMagicoDesc: "Mou planetes i estrelles",
+                    pradoOvejas: "El Prat de les Ovelles",
+                    pradoOvejasDesc: "Mou ovelletes al tancat de dormir!",
+                    inicio: "🏠 Inici",
+                    progreso: "PROGRÉS",
+                    ponloAqui: "POSA-HO AQUÍ",
+                    escucharDeNuevo: "🔊 Escolta de nou",
+                    ayudaDormir: "Ajuda a dormir?",
+                    puntos: "Punts: ",
+                    volver: "⬅️ Tornar",
+                    anterior: "Anterior",
+                    siguiente: "Següent",
+                    ayudarDormirAnimales: "Fes clic a cada animalet per ajudar-lo a dormir i escoltar la seva història:",
+                    margaritaPrimero: "A qui ajudarem primer?",
+                    comoTeSientes: "Com et sents avui? 😊",
+                    caritaParecida: "Prem la carona que més s'assembli a com et sents en aquest moment.",
+                    pulsaCaritaHablemos: "Prem una de les cares de dalt perquè parlem de com et sents!",
+                    respiraOsoMartin: "Respira amb l'Osset Martí 🐻",
+                    sigueRitmo: "Segueix el ritme de l'osset per omplir el teu cos de pau.",
+                    listo: "Llest?",
+                    breathSubStart: "Prem el botó de baix per començar",
+                    comenzarRespirar: "✨ Comença a Respirar",
+                    detenerEjercicio: "🛑 Atura l'Exercici",
+                    miUniversoMagico: "El meu Univers Màgic 🪐",
+                    tocaArrastraPlanetas: "Toca i arrossega els planetes i les estrelles per crear el teu propi espai de somni!",
+                    reiniciar: "🔄 Reiniciar",
+                    elPradoOvejas: "El Prat de les Ovelles 🐑",
+                    tocaMueveOvejitas: "Toca i mou les ovelletes per portar-les al tancat de descans! Escoltat els seus bels dolços.",
+                    cercadoSueno: "TANCAT DEL SON",
+                    volverIsla: "Tornar a l'Illa",
+                    cuentosIntro: "Tria una aventura tranquil·la per relaxar el teu cos abans de tancar els ulls.",
+                    descElfStory: "Aprèn a respirar suaument al costat d'un follet màgic.",
+                    descForestStory: "Ajuda els animalets del bosc a abrigar-se i dormir.",
+                    lblHappy: "Feliç",
+                    lblTired: "Cansat",
+                    lblCalm: "Calmat",
+                    lblSad: "Trist",
+                    lblAngry: "Enfadat",
+                    lblScared: "Amb por",
+                    stateDespierto: "Despert",
+                    stateDespierta: "Desperta",
+                    stateDurmiendo: "Dormint... 💤",
+                    loLograste: "¡HO HAS ACONSEGUIT!",
+                    bienvenidoCaminoMagico: "Anem a veure què hem de fer per tenir uns dolços somnis. El primer pas és: ",
+                    congratsArray: ["Perfecte! ", "Molt bé! ", "Això és! ", "Genial! "],
+                    connectorsArray: ["Ara toca: ", "Següent pas: ", "Després: ", "I ara: "],
+                    felicidadesCompletado: "Felicitats! Has completat tot el camí màgic d'anar a dormir.",
+                    esoNoVaAhora: "Això no va ara. Estem buscant: ",
+                    vamosAVerAyudaDormir: "Anem a veure el que ens pot ajudar a dormir.",
+                    ayudaDormirPregunta: "L'activitat de {name} ens ajuda a dormir?",
+                    prefixesArray: ["Perfecte! ", "Molt bé! ", "Això és! "],
+                    conseguistePuntos: "Genial! Has aconseguit {score} punts.",
+                    elDuendecilloEstrellas: "El Follet de les Estrelles",
+                    elBosqueDormilon: "El Bosc Dormilega",
+                    bosqueDormilonIntro: "Fes clic en un animalet del bosc per ajudar-lo a dormir i escoltar la seva història.",
+                    todosAnimalitosDurmiendo: "Tots els animalets del bosc ja estan dormint plàcidament!",
+                    todosAnimalitosFelices: "Moltes gràcies per abrigar i ajudar a descansar els nostres amics del bosc! Que tinguis una nit fantàstica.",
+                    comoTeSientesHoyPregunta: "Com et sents avui? Prem la carona que s'assembli més a tu.",
+                    explicacionRespiracionOso: "Anem a respirar amb l'Osset Martí. Agafa aire pel nas suaument quan l'osset es faci gran, aguanta'l i treu-lo poc a poc per la boca quan es faci petit.",
+                    faseInhala: "Agafa Aire 🌬️",
+                    faseInhalaSub: "Omple la panxeta poc a poc...",
+                    faseManten: "Aguanta l'Aire 🎈",
+                    faseMantenSub: "Mantén-lo un momentet...",
+                    faseExhala: "Treu l'Aire 🍃",
+                    faseExhalaSub: "Treu-lo poc a poc i relaxa't...",
+                    pradoOvejasIntro: "Benvingut al Prat de les Ovelles! Toca i mou les ovelletes fins al tancat del son per ajudar-les a descansar.",
+                    allSheepAsleepSuccess: "Has portat totes les ovelletes al tancat del son! Ara totes dormen plàcidament."
+                }
+            }
+        };
+
+        const elfPages = [];
+        const forestAnimals = { bear: {}, owl: {}, bunny: {} };
+        const routineSteps = [];
+        const habitsList = [];
+        const emotionsMap = {};
+
+        const universeItemsData = [
+            { icon: "🪐", size: "text-7xl", label: "Saturno" },
+            { icon: "🌍", size: "text-6xl", label: "Tierra" },
+            { icon: "🌕", size: "text-5xl", label: "Luna" },
+            { icon: "☀️", size: "text-8xl", label: "Sol" },
+            { icon: "☄️", size: "text-5xl", label: "Cometa" },
+            { icon: "🚀", size: "text-6xl", label: "Cohete" },
+            { icon: "🌟", size: "text-4xl", label: "Estrellita" },
+            { icon: "⭐", size: "text-3xl", label: "Estrella" },
+            { icon: "🛸", size: "text-5xl", label: "UFO" }
+        ];
+
+        const sheepNames = ["Copito / Boleta", "Lana / Llaneta", "Nube / Núvol", "Algodón / Cotó", "Bruma / Boira"];
+        const decorMeadowItems = ["🌳", "🌲", "🌸", "🌼", "🌷", "🍀", "🍄"];
+
+        let currentLang = 'es';
+        let currentRoutineIndex = 0;
+        let currentHabitIndex = 0;
+        let currentElfPageIndex = 0;
+        let score = 0;
+        let canAction = true;
+        let animalsSleepingState = { bear: false, owl: false, bunny: false };
+        let breathingTimer = null;
+        let isBreathingActive = false;
+
+        const synth = window.speechSynthesis;
+
+        // --- GESTIÓN DE IDIOMA GLOBAL ---
+        function setLanguage(lang) {
+            currentLang = lang;
+            
+            // Highlight selector buttons
+            document.getElementById('lang-es').classList.toggle('border-yellow-400', lang === 'es');
+            document.getElementById('lang-es').classList.toggle('border-transparent', lang !== 'es');
+            document.getElementById('lang-ca').classList.toggle('border-yellow-400', lang === 'ca');
+            document.getElementById('lang-ca').classList.toggle('border-transparent', lang !== 'ca');
+            
+            // Traducir todos los elementos marcados con data-i18n
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                if (TRANSLATIONS[lang] && TRANSLATIONS[lang].ui[key]) {
+                    el.innerHTML = TRANSLATIONS[lang].ui[key];
+                }
+            });
+
+            // Re-mapear variables de juego
+            routineSteps.length = 0;
+            TRANSLATIONS[lang].routineSteps.forEach(s => routineSteps.push(s));
+
+            habitsList.length = 0;
+            TRANSLATIONS[lang].habitsList.forEach(h => habitsList.push(h));
+
+            elfPages.length = 0;
+            TRANSLATIONS[lang].elfPages.forEach(p => elfPages.push(p));
+
+            Object.keys(TRANSLATIONS[lang].forestAnimals).forEach(k => {
+                forestAnimals[k] = TRANSLATIONS[lang].forestAnimals[k];
+            });
+
+            Object.keys(TRANSLATIONS[lang].emotionsMap).forEach(k => {
+                emotionsMap[k] = TRANSLATIONS[lang].emotionsMap[k];
+            });
+
+            // Actualizar etiquetas dinámicas si se está en pantalla activa
+            document.getElementById('bear-name-lbl').innerText = forestAnimals.bear.name;
+            document.getElementById('owl-name-lbl').innerText = forestAnimals.owl.name;
+            document.getElementById('bunny-name-lbl').innerText = forestAnimals.bunny.name;
+
+            updateDynamicStatesUI();
+        }
+
+        function updateDynamicStatesUI() {
+            if (!document.getElementById('screen-story-player').classList.contains('hidden')) {
+                document.getElementById('bear-state').innerText = animalsSleepingState.bear ? TRANSLATIONS[currentLang].ui.stateDurmiendo : TRANSLATIONS[currentLang].ui.stateDespierto;
+                document.getElementById('owl-state').innerText = animalsSleepingState.owl ? TRANSLATIONS[currentLang].ui.stateDurmiendo : TRANSLATIONS[currentLang].ui.stateDespierto;
+                document.getElementById('bunny-state').innerText = animalsSleepingState.bunny ? TRANSLATIONS[currentLang].ui.stateDurmiendo : (currentLang === 'ca' ? TRANSLATIONS[currentLang].ui.stateDespierta : TRANSLATIONS[currentLang].ui.stateDespierto);
+            }
+        }
+
+        // --- SISTEMA DE VOZ ADAPTATIVA Y DULCE ---
+        function speak(text) {
+            return new Promise((resolve) => {
+                synth.cancel();
+                // Limpieza de caracteres y emojis
+                const cleanText = text.replace(/[✅❌🏠🔊🧩✨👑👍👎🥱🧚‍♂️🌬️🛌🌲🐻🦉🐰🪐🌍🌕☀️☄️🚀⭐🛸🐑💤🌾🌱🍄🌻🌼🌷🌸🍀🌲🌳]/g, '');
+                const msg = new SpeechSynthesisUtterance(cleanText);
+                msg.lang = currentLang === 'es' ? 'es-ES' : 'ca-ES';
+                
+                // Configuración de tono cálido y ritmo calmado de cuento
+                msg.pitch = 1.15; 
+                msg.rate = 0.82;  
+
+                const voices = synth.getVoices();
+                if (voices.length > 0) {
+                    const bestVoice = voices.find(v => v.lang.includes(currentLang) && (
+                        v.name.toLowerCase().includes('siri') ||
+                        v.name.toLowerCase().includes('google') ||
+                        v.name.toLowerCase().includes('natural') ||
+                        v.name.toLowerCase().includes('premium') ||
+                        v.name.toLowerCase().includes('helena') ||
+                        v.name.toLowerCase().includes('lucia') ||
+                        v.name.toLowerCase().includes('monica') ||
+                        v.name.toLowerCase().includes('jordi') ||
+                        v.name.toLowerCase().includes('montserrat')
+                    )) || voices.find(v => v.lang.includes(currentLang)) || voices[0];
+                    msg.voice = bestVoice;
+                }
+
+                msg.onend = () => setTimeout(resolve, 800);
+                
+                const safetyTimeout = setTimeout(resolve, 20000);
+                msg.onerror = () => {
+                    clearTimeout(safetyTimeout);
+                    resolve();
+                };
+
+                synth.speak(msg);
+            });
+        }
+
+        if (synth.onvoiceschanged !== undefined) {
+            synth.onvoiceschanged = () => { synth.getVoices(); };
+        }
+
+        function changeScreen(screenId) {
+            synth.cancel();
+            stopBreathingCycle(); 
+            
+            document.querySelectorAll('div[id^="screen-"]').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`screen-${screenId}`).classList.remove('hidden');
+            
+            if (screenId === 'routine') initRoutine();
+            if (screenId === 'habits') initHabits();
+            if (screenId === 'universe') initUniverseSandbox();
+            if (screenId === 'sheep') initSheepFarm();
+            if (screenId === 'emotions') {
+                document.getElementById('emotion-feedback-bubble').innerText = TRANSLATIONS[currentLang].ui.pulsaCaritaHablemos;
+                speak(TRANSLATIONS[currentLang].ui.comoTeSientesHoyPregunta);
+            }
+        }
+
+        // --- EFECTOS DE AUDIO SINTETIZADOS ---
+        function playSynthesizedSound(type) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                
+                if (type === 'chime') {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.exponentialRampToValueAtTime(1320, now + 0.15);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(now + 0.4);
+                } else if (type === 'breath-in') {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(330, now + 3.8);
+                    gain.gain.setValueAtTime(0.01, now);
+                    gain.gain.linearRampToValueAtTime(0.08, now + 3.8);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(now + 4);
+                } else if (type === 'breath-out') {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(330, now);
+                    osc.frequency.linearRampToValueAtTime(220, now + 3.8);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.linearRampToValueAtTime(0.001, now + 3.8);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(now + 4);
+                } else if (type === 'sheep') {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.linearRampToValueAtTime(170, now + 0.35);
+                    
+                    const vibrato = ctx.createOscillator();
+                    const vibratoGain = ctx.createGain();
+                    vibrato.frequency.value = 13; 
+                    vibratoGain.gain.value = 18; 
+                    
+                    vibrato.connect(vibratoGain);
+                    vibratoGain.connect(osc.frequency);
+                    
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.4);
+                    
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    
+                    vibrato.start();
+                    osc.start();
+                    vibrato.stop(now + 0.45);
+                    osc.stop(now + 0.45);
+                }
+            } catch(e) {
+                // Silencioso en caso de bloqueo del navegador
+            }
+        }
+
+        // --- STREAMING_CHUNK: Cargando el juego del Camino Mágico... ---
+        // --- JUEGO 1: RUTINA (EL CAMINO MÁGICO) ---
+        async function initRoutine() {
+            currentRoutineIndex = 0;
+            canAction = true;
+            resetTarget();
+            renderPool();
+            updateRoutineUI();
+            await speak(TRANSLATIONS[currentLang].ui.bienvenidoCaminoMagico + routineSteps[0].title);
+        }
+
+        function resetTarget() {
+            const target = document.getElementById('routine-target');
+            const emoji = document.getElementById('target-emoji');
+            emoji.innerText = "⭐";
+            emoji.style.opacity = "0.3";
+            document.getElementById('target-label').innerText = TRANSLATIONS[currentLang].ui.ponloAqui;
+        }
+
+        function renderPool() {
+            const pool = document.getElementById('routine-pool');
+            pool.innerHTML = '';
+            const remaining = routineSteps.slice(currentRoutineIndex).sort(() => Math.random() - 0.5);
+            remaining.forEach(step => {
+                const item = document.createElement('div');
+                item.className = 'draggable-item glass-card w-24 h-32 flex flex-col items-center justify-center p-2 pop-in';
+                item.innerHTML = `<span class="text-5xl mb-2">${step.icon}</span><span class="text-[10px] font-bold uppercase text-center text-white">${step.title}</span>`;
+                item.draggable = true;
+                item.ondragstart = (e) => e.dataTransfer.setData('text/plain', step.id);
+                item.ontouchstart = handleTouchStart;
+                item.ontouchmove = handleTouchMove;
+                item.ontouchend = handleTouchEnd;
+                item.dataset.id = step.id;
+                pool.appendChild(item);
+            });
+        }
+
+        function updateRoutineUI() {
+            const step = routineSteps[currentRoutineIndex];
+            document.getElementById('instruction-text').innerText = step.title;
+            document.getElementById('routine-bar').style.width = `${(currentRoutineIndex / routineSteps.length) * 100}%`;
+        }
+
+        function speakCurrentInstruction() {
+            speak(routineSteps[currentRoutineIndex].audio);
+        }
+
+        const targetEl = document.getElementById('routine-target');
+        targetEl.ondragover = (e) => { e.preventDefault(); targetEl.classList.add('active'); };
+        targetEl.ondragleave = () => targetEl.classList.remove('active');
+        targetEl.ondrop = (e) => {
+            e.preventDefault();
+            targetEl.classList.remove('active');
+            processStep(parseInt(e.dataTransfer.getData('text/plain')));
+        };
+
+        async function processStep(id) {
+            if (!canAction) return;
+            const step = routineSteps[currentRoutineIndex];
+            
+            if (id === step.id) {
+                canAction = false;
+                celebrate();
+                const emoji = document.getElementById('target-emoji');
+                emoji.innerText = step.icon;
+                emoji.style.opacity = "1";
+                document.getElementById('target-label').innerText = currentLang === 'es' ? "¡MUY BIEN!" : "¡MOLT BÉ!";
+                
+                const pool = document.getElementById('routine-pool');
+                const draggedItem = Array.from(pool.children).find(child => child.dataset.id == id);
+                if (draggedItem) draggedItem.remove();
+
+                const congrats = TRANSLATIONS[currentLang].ui.congratsArray;
+                await speak(congrats[Math.floor(Math.random() * congrats.length)] + " " + step.audio);
+                
+                currentRoutineIndex++;
+                if (currentRoutineIndex < routineSteps.length) {
+                    resetTarget();
+                    const next = routineSteps[currentRoutineIndex];
+                    const connectors = TRANSLATIONS[currentLang].ui.connectorsArray;
+                    await speak(connectors[Math.floor(Math.random() * connectors.length)] + " " + next.title);
+                    renderPool();
+                    updateRoutineUI();
+                    canAction = true;
+                } else {
+                    showWin(TRANSLATIONS[currentLang].ui.felicidadesCompletado);
+                }
+            } else {
+                speak(TRANSLATIONS[currentLang].ui.esoNoVaAhora + step.title);
+            }
+        }
+
+        // --- STREAMING_CHUNK: Cargando el juego de los Secretos del Sueño... ---
+        // --- JUEGO 2: HÁBITOS (SECRETOS DEL SUEÑO) ---
+        async function initHabits() {
+            currentHabitIndex = 0;
+            score = 0;
+            canAction = true;
+            document.getElementById('score-val').innerText = score;
+            habitsList.sort(() => Math.random() - 0.5);
+            document.getElementById('habit-controls').style.opacity = "1";
+            document.getElementById('habit-controls').style.pointerEvents = "auto";
+            
+            await speak(TRANSLATIONS[currentLang].ui.vamosAVerAyudaDormir);
+            displayHabit();
+        }
+
+        function displayHabit() {
+            const habit = habitsList[currentHabitIndex];
+            const card = document.getElementById('habit-card');
+            card.style.transform = "scale(0.8)";
+            card.style.opacity = "0";
+            
+            setTimeout(async () => {
+                document.getElementById('habit-emoji').innerText = habit.emoji;
+                document.getElementById('habit-name').innerText = habit.name;
+                card.style.transform = "scale(1)";
+                card.style.opacity = "1";
+                await speak(TRANSLATIONS[currentLang].ui.ayudaDormirPregunta.replace('{name}', habit.name));
+                canAction = true;
+            }, 300);
+        }
+
+        async function handleHabitChoice(choice) {
+            if (!canAction) return;
+            canAction = false;
+            
+            const habit = habitsList[currentHabitIndex];
+            const isCorrect = (choice === habit.good);
+            
+            const feedback = document.getElementById('habit-feedback');
+            feedback.innerText = isCorrect ? "✅" : "❌";
+            feedback.style.opacity = "1";
+
+            if (isCorrect) {
+                score += 10;
+                document.getElementById('score-val').innerText = score;
+                celebrate();
+                const prefixes = TRANSLATIONS[currentLang].ui.prefixesArray;
+                await speak(prefixes[Math.floor(Math.random() * prefixes.length)] + " " + habit.msg);
+                
+                feedback.style.opacity = "0";
+                currentHabitIndex++;
+                if (currentHabitIndex < habitsList.length) {
+                    displayHabit();
+                } else {
+                    showWin(TRANSLATIONS[currentLang].ui.conseguistePuntos.replace('{score}', score));
+                }
+            } else {
+                await speak((currentLang === 'es' ? "Prueba otra vez. " : "Torna a provar. ") + habit.msg);
+                feedback.style.opacity = "0";
+                canAction = true;
+            }
+        }
+
+        // --- STREAMING_CHUNK: Cargando el reproductor de los Cuentos Mágicos... ---
+        // --- JUEGO 3: CUENTOS MÁGICOS ---
+        function openStory(storyId) {
+            document.getElementById('screen-stories-menu').classList.add('hidden');
+            document.getElementById('screen-story-player').classList.remove('hidden');
+
+            document.getElementById('story-elf-container').classList.add('hidden');
+            document.getElementById('story-forest-container').classList.add('hidden');
+
+            if (storyId === 'stars-elf') {
+                document.getElementById('story-player-title').innerText = TRANSLATIONS[currentLang].ui.elDuendecilloEstrellas;
+                document.getElementById('story-elf-container').classList.remove('hidden');
+                currentElfPageIndex = 0;
+                updateElfStoryPage();
+            } else if (storyId === 'cozy-forest') {
+                document.getElementById('story-player-title').innerText = TRANSLATIONS[currentLang].ui.elBosqueDormilon;
+                document.getElementById('story-forest-container').classList.remove('hidden');
+                initCozyForestStory();
+            }
+        }
+
+        async function updateElfStoryPage() {
+            const page = elfPages[currentElfPageIndex];
+            
+            document.getElementById('elf-interactive-item').innerText = page.emoji;
+            document.getElementById('elf-text-box').innerText = page.text;
+            
+            document.getElementById('btn-story-prev').style.display = currentElfPageIndex === 0 ? 'none' : 'block';
+            if (currentElfPageIndex === elfPages.length - 1) {
+                document.getElementById('btn-story-next').innerText = currentLang === 'es' ? "Finalizar" : "Finalitzar";
+            } else {
+                document.getElementById('btn-story-next').innerText = TRANSLATIONS[currentLang].ui.siguiente;
+            }
+
+            await speak(page.audio);
+        }
+
+        function nextElfPage() {
+            if (currentElfPageIndex < elfPages.length - 1) {
+                currentElfPageIndex++;
+                updateElfStoryPage();
+            } else {
+                spawnFinalConfetti();
+                changeScreen('stories-menu');
+            }
+        }
+
+        function prevElfPage() {
+            if (currentElfPageIndex > 0) {
+                currentElfPageIndex--;
+                updateElfStoryPage();
+            }
+        }
+
+        function initCozyForestStory() {
+            animalsSleepingState = { bear: false, owl: false, bunny: false };
+            
+            document.getElementById('bear-emoji').innerText = forestAnimals.bear.emojiAwake;
+            document.getElementById('bear-state').innerText = TRANSLATIONS[currentLang].ui.stateDespierto;
+            document.getElementById('bear-state').className = "text-sm text-blue-300 mt-1";
+            
+            document.getElementById('owl-emoji').innerText = forestAnimals.owl.emojiAwake;
+            document.getElementById('owl-state').innerText = TRANSLATIONS[currentLang].ui.stateDespierto;
+            document.getElementById('owl-state').className = "text-sm text-blue-300 mt-1";
+            
+            document.getElementById('bunny-emoji').innerText = forestAnimals.bunny.emojiAwake;
+            document.getElementById('bunny-state').innerText = currentLang === 'ca' ? TRANSLATIONS[currentLang].ui.stateDespierta : TRANSLATIONS[currentLang].ui.stateDespierto;
+            document.getElementById('bunny-state').className = "text-sm text-blue-300 mt-1";
+
+            document.getElementById('forest-text-box').innerText = TRANSLATIONS[currentLang].ui.margaritaPrimero;
+            speak(TRANSLATIONS[currentLang].ui.bosqueDormilonIntro);
+        }
+
+        async function clickForestAnimal(animalKey) {
+            if (animalsSleepingState[animalKey]) {
+                speak(forestAnimals[animalKey].audio);
+                return;
+            }
+
+            const emojiEl = document.getElementById(`${animalKey}-emoji`);
+            const stateEl = document.getElementById(`${animalKey}-state`);
+            const buttonEl = document.getElementById(`animal-${animalKey}`);
+
+            buttonEl.classList.add('yawn-anim');
+            emojiEl.innerText = "🥱";
+            
+            const bostezoMsg = currentLang === 'es' ? "está bostezando..." : "està bosteixant...";
+            document.getElementById('forest-text-box').innerText = `${forestAnimals[animalKey].name} ${bostezoMsg}`;
+            
+            const bostezoAudio = currentLang === 'es' ? "tiene mucho sueño y bosteza." : "té molta son i bosteixa.";
+            await speak(`${forestAnimals[animalKey].name} ${bostezoAudio}`);
+
+            setTimeout(async () => {
+                buttonEl.classList.remove('yawn-anim');
+                emojiEl.innerText = forestAnimals[animalKey].emojiAsleep;
+                stateEl.innerText = TRANSLATIONS[currentLang].ui.stateDurmiendo;
+                stateEl.className = "text-sm text-green-400 font-bold mt-1";
+                animalsSleepingState[animalKey] = true;
+                
+                document.getElementById('forest-text-box').innerText = forestAnimals[animalKey].msg;
+                await speak(forestAnimals[animalKey].audio);
+
+                if (animalsSleepingState.bear && animalsSleepingState.owl && animalsSleepingState.bunny) {
+                    setTimeout(() => {
+                        spawnFinalConfetti();
+                        document.getElementById('forest-text-box').innerText = TRANSLATIONS[currentLang].ui.todosAnimalitosDurmiendo;
+                        speak(TRANSLATIONS[currentLang].ui.todosAnimalitosFelices);
+                    }, 2000);
+                }
+            }, 1500);
+        }
+
+        function spawnFinalConfetti() {
+            celebrate();
+            setTimeout(celebrate, 500);
+        }
+
+        // --- CARAS DE EMOCIONES ---
+        async function selectEmotion(emotionKey) {
+            playSynthesizedSound('chime');
+            const data = emotionsMap[emotionKey];
+            if (!data) return;
+
+            document.getElementById('emotion-feedback-bubble').innerText = data.msg;
+            
+            const cards = document.querySelectorAll('#screen-emotions button');
+            cards.forEach(btn => btn.classList.remove('ring-4', 'ring-secondary'));
+            event.currentTarget.classList.add('ring-4', 'ring-secondary');
+
+            await speak(data.audio);
+        }
+
+        // --- STREAMING_CHUNK: Creando animaciones para el ejercicio del Osito... ---
+        // --- RESPIRACIÓN (OSITO MARTÍN) ---
+        function toggleBreathingCycle() {
+            if (isBreathingActive) {
+                stopBreathingCycle();
+            } else {
+                startBreathingCycle();
+            }
+        }
+
+        async function startBreathingCycle() {
+            isBreathingActive = true;
+            document.getElementById('btn-start-breath').innerText = TRANSLATIONS[currentLang].ui.detenerEjercicio;
+            document.getElementById('btn-start-breath').classList.replace('btn-main', 'bg-red-600');
+            
+            await speak(TRANSLATIONS[currentLang].ui.explicacionRespiracionOso);
+            executeBreathStep();
+        }
+
+        function stopBreathingCycle() {
+            isBreathingActive = false;
+            if (breathingTimer) clearTimeout(breathingTimer);
+            
+            const bearGraphic = document.getElementById('breath-bear-graphic');
+            const cheeksL = document.getElementById('bear-cheek-l');
+            const cheeksR = document.getElementById('bear-cheek-r');
+            
+            bearGraphic.style.transform = 'scale(1)';
+            cheeksL.style.transform = 'scale(1)';
+            cheeksL.style.backgroundColor = 'rgba(251, 113, 133, 0.5)';
+            cheeksR.style.transform = 'scale(1)';
+            cheeksR.style.backgroundColor = 'rgba(251, 113, 133, 0.5)';
+
+            document.getElementById('breath-status-text').innerText = TRANSLATIONS[currentLang].ui.listo;
+            document.getElementById('breath-sub-text').innerText = TRANSLATIONS[currentLang].ui.breathSubStart;
+            document.getElementById('btn-start-breath').innerText = TRANSLATIONS[currentLang].ui.comenzarRespirar;
+            document.getElementById('btn-start-breath').className = "btn-main px-8 py-4 rounded-full text-xl font-bold text-white shadow-lg";
+        }
+
+        function executeBreathStep() {
+            if (!isBreathingActive) return;
+
+            const bearGraphic = document.getElementById('breath-bear-graphic');
+            const cheeksL = document.getElementById('bear-cheek-l');
+            const cheeksR = document.getElementById('bear-cheek-r');
+
+            // FASE 1: INHALAR (4 segundos)
+            document.getElementById('breath-status-text').innerText = TRANSLATIONS[currentLang].ui.faseInhala;
+            document.getElementById('breath-status-text').className = "text-3xl font-bold text-blue-300 block mb-1";
+            document.getElementById('breath-sub-text').innerText = TRANSLATIONS[currentLang].ui.faseInhalaSub;
+            
+            playSynthesizedSound('breath-in');
+            bearGraphic.style.transform = 'scale(1.35)';
+            cheeksL.style.transform = 'scale(1.5)';
+            cheeksL.style.backgroundColor = 'rgba(244, 63, 94, 0.8)';
+            cheeksR.style.transform = 'scale(1.5)';
+            cheeksR.style.backgroundColor = 'rgba(244, 63, 94, 0.8)';
+
+            breathingTimer = setTimeout(() => {
+                if (!isBreathingActive) return;
+
+                // FASE 2: MANTENER (2 segundos)
+                document.getElementById('breath-status-text').innerText = TRANSLATIONS[currentLang].ui.faseManten;
+                document.getElementById('breath-status-text').className = "text-3xl font-bold text-yellow-300 block mb-1";
+                document.getElementById('breath-sub-text').innerText = TRANSLATIONS[currentLang].ui.faseMantenSub;
+
+                breathingTimer = setTimeout(() => {
+                    if (!isBreathingActive) return;
+
+                    // FASE 3: EXHALAR (4 segundos)
+                    document.getElementById('breath-status-text').innerText = TRANSLATIONS[currentLang].ui.faseExhala;
+                    document.getElementById('breath-status-text').className = "text-3xl font-bold text-green-300 block mb-1";
+                    document.getElementById('breath-sub-text').innerText = TRANSLATIONS[currentLang].ui.faseExhalaSub;
+                    
+                    playSynthesizedSound('breath-out');
+                    bearGraphic.style.transform = 'scale(1.0)';
+                    cheeksL.style.transform = 'scale(1.0)';
+                    cheeksL.style.backgroundColor = 'rgba(251, 113, 133, 0.5)';
+                    cheeksR.style.transform = 'scale(1.0)';
+                    cheeksR.style.backgroundColor = 'rgba(251, 113, 133, 0.5)';
+
+                    breathingTimer = setTimeout(() => {
+                        if (isBreathingActive) executeBreathStep(); 
+                    }, 4000);
+
+                }, 2000);
+
+            }, 4000);
+        }
+
+        // --- JUEGO DEL UNIVERSO INTERACTIVO ---
+        function initUniverseSandbox() {
+            resetUniverse();
+            speak(TRANSLATIONS[currentLang].ui.tocaArrastraPlanetas);
+        }
+
+        function resetUniverse() {
+            const sandbox = document.getElementById('universe-sandbox');
+            sandbox.innerHTML = '';
+
+            universeItemsData.forEach((item) => {
+                const el = document.createElement('div');
+                el.className = `universe-object ${item.size} select-none active:scale-125`;
+                el.innerHTML = item.icon;
+                el.style.left = `${Math.random() * 70 + 10}%`;
+                el.style.top = `${Math.random() * 60 + 10}%`;
+                el.title = item.label;
+
+                setupUniverseDrag(el);
+                sandbox.appendChild(el);
+            });
+        }
+
+        function setupUniverseDrag(element) {
+            let active = false;
+            let currentX;
+            let currentY;
+            let initialX;
+            let initialY;
+            let xOffset = 0;
+            let yOffset = 0;
+
+            element.addEventListener('mousedown', dragStart);
+            element.addEventListener('touchstart', dragStart, { passive: false });
+
+            window.addEventListener('mousemove', drag, { passive: false });
+            window.addEventListener('touchmove', drag, { passive: false });
+
+            window.addEventListener('mouseup', dragEnd);
+            window.addEventListener('touchend', dragEnd);
+
+            function dragStart(e) {
+                active = true;
+                playSynthesizedSound('chime');
+
+                if (e.type === "touchstart") {
+                    initialX = e.touches[0].clientX - xOffset;
+                    initialY = e.touches[0].clientY - yOffset;
+                } else {
+                    initialX = e.clientX - xOffset;
+                    initialY = e.clientY - yOffset;
+                }
+            }
+
+            function drag(e) {
+                if (!active) return;
+                e.preventDefault();
+
+                if (e.type === "touchmove") {
+                    currentX = e.touches[0].clientX - initialX;
+                    currentY = e.touches[0].clientY - initialY;
+                } else {
+                    currentX = e.clientX - initialX;
+                    currentY = e.clientY - initialY;
+                }
+
+                xOffset = currentX;
+                yOffset = currentY;
+
+                setTranslate(currentX, currentY, element);
+                
+                if (Math.random() < 0.25) {
+                    spawnStarDust(element);
+                }
+            }
+
+            function dragEnd() {
+                active = false;
+            }
+
+            function setTranslate(xPos, yPos, el) {
+                el.style.transform = "translate3d(" + xPos + "px, " + yPos + "px, 0)";
+            }
+        }
+
+        function spawnStarDust(parentEl) {
+            const sandbox = document.getElementById('universe-sandbox');
+            const rect = parentEl.getBoundingClientRect();
+            const sandRect = sandbox.getBoundingClientRect();
+
+            const dust = document.createElement('span');
+            dust.innerText = "✨";
+            dust.className = "absolute text-lg pointer-events-none transition-opacity duration-1000";
+            
+            const x = (rect.left + rect.width / 2) - sandRect.left;
+            const y = (rect.top + rect.height / 2) - sandRect.top;
+
+            dust.style.left = `${x}px`;
+            dust.style.top = `${y}px`;
+            sandbox.appendChild(dust);
+
+            setTimeout(() => {
+                dust.style.opacity = '0';
+                setTimeout(() => dust.remove(), 1000);
+            }, 50);
+        }
+
+        // --- STREAMING_CHUNK: Generando el Prado de las Ovejas con su corral vallado... ---
+        // --- JUEGO DE LAS OVEJAS CON BALIDO (PRADO EXCLUSIVO) ---
+        function initSheepFarm() {
+            resetSheepFarm();
+            speak(TRANSLATIONS[currentLang].ui.pradoOvejasIntro);
+        }
+
+        function resetSheepFarm() {
+            const meadow = document.getElementById('sheep-meadow');
+            
+            const elementsToRemove = meadow.querySelectorAll('.sheep-object, .decor-object');
+            elementsToRemove.forEach(el => el.remove());
+
+            // Generar árboles y flores de fondo
+            for (let i = 0; i < 18; i++) {
+                const dec = document.createElement('div');
+                dec.className = 'decor-object text-3xl opacity-70 select-none';
+                dec.innerText = decorMeadowItems[Math.floor(Math.random() * decorMeadowItems.length)];
+                
+                let left = Math.random() * 85 + 5;
+                let top = Math.random() * 65 + 15;
+                
+                dec.style.left = `${left}%`;
+                dec.style.top = `${top}%`;
+                meadow.appendChild(dec);
+            }
+
+            // Generar ovejitas interactivas con su tierno nombre
+            for (let i = 0; i < 5; i++) {
+                const sheep = document.createElement('div');
+                sheep.className = 'sheep-object text-6xl active:scale-125 select-none z-20';
+                sheep.innerHTML = '🐑';
+                
+                // Ubicadas inicialmente en el lado izquierdo del prado
+                sheep.style.left = `${Math.random() * 30 + 10}%`;
+                sheep.style.top = `${Math.random() * 45 + 20}%`;
+                sheep.title = sheepNames[i];
+                
+                setupSheepDrag(sheep);
+                meadow.appendChild(sheep);
+            }
+        }
+
+        function setupSheepDrag(element) {
+            let active = false;
+            let currentX;
+            let currentY;
+            let initialX;
+            let initialY;
+            let xOffset = 0;
+            let yOffset = 0;
+
+            element.addEventListener('mousedown', dragStart);
+            element.addEventListener('touchstart', dragStart, { passive: false });
+
+            window.addEventListener('mousemove', drag, { passive: false });
+            window.addEventListener('touchmove', drag, { passive: false });
+
+            window.addEventListener('mouseup', dragEnd);
+            window.addEventListener('touchend', dragEnd);
+
+            function dragStart(e) {
+                active = true;
+                
+                playSynthesizedSound('sheep');
+                speakSheepBaaa();
+
+                if (e.type === "touchstart") {
+                    initialX = e.touches[0].clientX - xOffset;
+                    initialY = e.touches[0].clientY - yOffset;
+                } else {
+                    initialX = e.clientX - xOffset;
+                    initialY = e.clientY - yOffset;
+                }
+            }
+
+            function drag(e) {
+                if (!active) return;
+                e.preventDefault();
+
+                if (e.type === "touchmove") {
+                    currentX = e.touches[0].clientX - initialX;
+                    currentY = e.touches[0].clientY - initialY;
+                } else {
+                    currentX = e.clientX - initialX;
+                    currentY = e.clientY - initialY;
+                }
+
+                xOffset = currentX;
+                yOffset = currentY;
+
+                setTranslate(currentX, currentY, element);
+                
+                // Brotar hojitas y flores del prado mientras se arrastra
+                if (Math.random() < 0.2) {
+                    spawnMeadowParticles(element);
+                }
+            }
+
+            function dragEnd() {
+                if (!active) return;
+                active = false;
+
+                // Verificar si la oveja ha sido colocada dentro del cercado vallado
+                const sheepRect = element.getBoundingClientRect();
+                const corral = document.getElementById('sheep-corral');
+                const corralRect = corral.getBoundingClientRect();
+
+                // Verificar colisión entre el punto central de la oveja y el cercado
+                const sheepCenterX = sheepRect.left + sheepRect.width / 2;
+                const sheepCenterY = sheepRect.top + sheepRect.height / 2;
+
+                if (sheepCenterX > corralRect.left && sheepCenterX < corralRect.right &&
+                    sheepCenterY > corralRect.top && sheepCenterY < corralRect.bottom) {
+                    
+                    element.innerHTML = "🐑💤";
+                    playSynthesizedSound('chime');
+                    checkAllSheepAsleep();
+                } else {
+                    element.innerHTML = "🐑";
+                }
+            }
+
+            function setTranslate(xPos, yPos, el) {
+                el.style.transform = "translate3d(" + xPos + "px, " + yPos + "px, 0)";
+            }
+        }
+
+        async function speakSheepBaaa() {
+            const baas = currentLang === 'es' ? ["¡Béeee!", "¡Béee!", "¡Meeee!", "¡Béeee!"] : ["Beee!", "Beee!", "Beee!"];
+            const selectedBaa = baas[Math.floor(Math.random() * baas.length)];
+            
+            synth.cancel();
+            const msg = new SpeechSynthesisUtterance(selectedBaa);
+            msg.lang = currentLang === 'es' ? 'es-ES' : 'ca-ES';
+            msg.pitch = 1.95; // Tono muy alto, lindo y tierno para un cordero bebé
+            msg.rate = 1.2;
+            
+            const voices = synth.getVoices();
+            if (voices.length > 0) {
+                const bestVoice = voices.find(v => v.lang.includes(currentLang) && (
+                    v.name.toLowerCase().includes('google') ||
+                    v.name.toLowerCase().includes('natural') ||
+                    v.name.toLowerCase().includes('premium') ||
+                    v.name.toLowerCase().includes('lucia') ||
+                    v.name.toLowerCase().includes('monica') ||
+                    v.name.toLowerCase().includes('jordi')
+                )) || voices.find(v => v.lang.includes(currentLang)) || voices[0];
+                msg.voice = bestVoice;
+            }
+            synth.speak(msg);
+        }
+
+        function spawnMeadowParticles(parentEl) {
+            const meadow = document.getElementById('sheep-meadow');
+            const rect = parentEl.getBoundingClientRect();
+            const meadowRect = meadow.getBoundingClientRect();
+
+            const particle = document.createElement('span');
+            const icons = ["🍀", "🌸", "☘️", "🌼", "🌷", "🌱", "🌾"];
+            particle.innerText = icons[Math.floor(Math.random() * icons.length)];
+            particle.className = "absolute text-lg pointer-events-none transition-all duration-700";
+            
+            const x = (rect.left + rect.width / 2) - meadowRect.left;
+            const y = (rect.top + rect.height / 2) - meadowRect.top;
+
+            particle.style.left = `${x}px`;
+            particle.style.top = `${y}px`;
+            meadow.appendChild(particle);
+
+            setTimeout(() => {
+                particle.style.opacity = '0';
+                particle.style.transform = `translateY(-20px) scale(1.3) rotate(${Math.random() * 180}deg)`;
+                setTimeout(() => particle.remove(), 700);
+            }, 50);
+        }
+
+        function checkAllSheepAsleep() {
+            const meadow = document.getElementById('sheep-meadow');
+            const sheepList = meadow.querySelectorAll('.sheep-object');
+            let allAsleep = true;
+            
+            sheepList.forEach(sheep => {
+                if (sheep.innerHTML !== "🐑💤") {
+                    allAsleep = false;
+                }
+            });
+
+            if (allAsleep && sheepList.length > 0) {
+                setTimeout(() => {
+                    spawnFinalConfetti();
+                    showWin(TRANSLATIONS[currentLang].ui.allSheepAsleepSuccess);
+                }, 1000);
+            }
+        }
+
+        // TOUCH HANDLING PARA MÓVILES (Puzzle Rutina)
+        let activeTouchItem = null;
+        function handleTouchStart(e) { if(!canAction) return; activeTouchItem = e.currentTarget; activeTouchItem.style.zIndex = "100"; }
+        function handleTouchMove(e) {
+            if (!activeTouchItem) return;
+            const touch = e.touches[0];
+            activeTouchItem.style.position = "fixed";
+            activeTouchItem.style.left = touch.clientX - 50 + "px";
+            activeTouchItem.style.top = touch.clientY - 50 + "px";
+        }
+        function handleTouchEnd(e) {
+            if (!activeTouchItem) return;
+            const rect = targetEl.getBoundingClientRect();
+            const touch = e.changedTouches[0];
+            if (touch.clientX > rect.left && touch.clientX < rect.right && touch.clientY > rect.top && touch.clientY < rect.bottom) {
+                processStep(parseInt(activeTouchItem.dataset.id));
+            }
+            activeTouchItem.style.position = "static";
+            activeTouchItem = null;
+            renderPool();
+        }
+
+        // --- CELEBRACIONES Y EFECTOS ---
+        function celebrate() {
+            for (let i = 0; i < 30; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti';
+                c.style.left = Math.random() * 100 + "vw";
+                c.style.background = `hsl(${Math.random() * 360}, 100%, 70%)`;
+                c.style.setProperty('--dur', (Math.random() * 2 + 1) + "s");
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), 3000);
+            }
+        }
+
+        async function showWin(msg) {
+            document.getElementById('win-msg').innerText = msg;
+            changeScreen('win');
+            celebrate();
+            await speak(msg);
+        }
+
+        function createStars() {
+            const bg = document.getElementById('stars-bg');
+            for (let i = 0; i < 80; i++) {
+                const s = document.createElement('div');
+                s.className = 'star';
+                const size = Math.random() * 3 + 1 + "px";
+                s.style.width = size; s.style.height = size;
+                s.style.top = Math.random() * 100 + "%";
+                s.style.left = Math.random() * 100 + "%";
+                s.style.setProperty('--d', Math.random() * 4 + 2 + "s");
+                bg.appendChild(s);
+            }
+        }
+
+        // --- CARGA INICIAL ---
+        window.onload = () => {
+            createStars();
+            // Cargar idioma por defecto (Castellano)
+            setLanguage('es');
+        };
+    </script>
+</body>
+</html>

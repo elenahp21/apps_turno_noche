@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AtenasClinik - Gestor de Escala</title>
+  <!-- Tailwind CSS para el diseño -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pequeño favicon en data URI para evitar 404 en Live Server -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%234f46e5'/><text x='50' y='57' font-size='50' text-anchor='middle' fill='white' font-family='Arial'>A</text></svg>">
+  <!-- Lucide Icons para los iconos -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.9; background-color: #fff7ed; }
+    }
+    .animate-pulse-subtle {
+      animation: pulse-subtle 3s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Encabezado Principal -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="bg-indigo-600 p-2 rounded-lg text-white">
+          <i data-lucide="clipboard-list"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-800 leading-none">AtenasClinik</h1>
+          <p class="text-[10px] text-slate-400 font-medium tracking-widest uppercase">Escala Máxima: 15 Puntos</p>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <button 
+          id="btn-download"
+          class="flex items-center gap-2 px-3 py-2 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors border border-indigo-100"
+          title="Descargar este archivo HTML"
+        >
+          <i data-lucide="file-code" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Descargar Aplicación (.html)</span>
+        </button>
+        <button 
+          id="btn-export" 
+          class="hidden sm:flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors"
+        >
+          <i data-lucide="download" class="w-5 h-5"></i>
+        </button>
+        <button 
+          id="btn-new-patient"
+          class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-semibold shadow-sm transition-all text-sm"
+        >
+          <i data-lucide="user-plus" class="w-4.5 h-4.5"></i> <span>Añadir Paciente</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner Modo Local (se muestra si no hay Firebase) -->
+  <div id="local-mode-banner" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 hidden">
+    <div class="bg-yellow-50 border-l-4 border-yellow-400 rounded-xl p-3 flex items-center justify-between text-yellow-800">
+      <div class="flex items-center gap-3">
+        <i data-lucide="info" class="w-5 h-5 text-yellow-600"></i>
+        <div class="text-sm">
+          <div class="font-bold">Modo local activado</div>
+          <div class="text-[12px] opacity-90">La aplicación se está ejecutando sin conexión a Firebase. Los cambios se guardan en tu navegador (localStorage).</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="local-banner-dismiss" class="text-sm px-3 py-1 bg-yellow-100 hover:bg-yellow-200 rounded-md font-medium">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenido de la Aplicación -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
+    <!-- Controles de búsqueda y filtros -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-col md:flex-row gap-4 justify-between items-center">
+      <div class="relative w-full md:w-96">
+        <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5"></i>
+        <input 
+          id="search-input"
+          type="text" 
+          placeholder="Buscar por NHC del paciente..."
+          class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm"
+        />
+      </div>
+
+      <div class="flex items-center gap-2 overflow-x-auto w-full md:w-auto">
+        <i data-lucide="filter" class="text-slate-400 w-4 h-4 flex-shrink-0"></i>
+        <div id="filter-container" class="flex gap-1">
+          <button data-filter="all" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition-all bg-indigo-100 text-indigo-700 shadow-sm">Todos</button>
+          <button data-filter="incomplete" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition-all text-slate-500 hover:bg-slate-100">Incompletos</button>
+          <button data-filter="pending_discharge" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition-all text-slate-500 hover:bg-slate-100">Pendientes Alta</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla de Pacientes -->
+    <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 text-[10px] font-black uppercase tracking-wider">
+              <th class="px-6 py-4">Fecha</th>
+              <th class="px-6 py-4">NHC</th>
+              <th class="px-6 py-4 text-center">Ingreso</th>
+              <th class="px-6 py-4 text-center">Seguimiento</th>
+              <th class="px-6 py-4 text-center">Alta</th>
+              <th class="px-6 py-4">Factores / Notas</th>
+              <th class="px-6 py-4 text-right">Borrar</th>
+            </tr>
+          </thead>
+          <tbody id="patients-table-body" class="divide-y divide-slate-100">
+            <!-- Cargando datos -->
+            <tr>
+              <td colspan="7" class="px-6 py-20 text-center">
+                <div class="flex flex-col items-center gap-3 text-slate-400">
+                  <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mb-2"></div>
+                  <p class="font-medium text-sm">Conectando con la base de datos segura...</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal de Edición / Creación -->
+  <div id="modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transition-all transform scale-95 duration-200">
+      <div class="px-6 py-5 bg-indigo-600 flex justify-between items-center text-white">
+        <div class="flex items-center gap-3">
+          <i data-lucide="stethoscope"></i>
+          <div>
+            <h3 id="modal-title" class="font-bold text-lg leading-tight">Nueva Valoración</h3>
+            <p class="text-indigo-100 text-[10px] uppercase font-bold tracking-widest">Escala Atenas</p>
+          </div>
+        </div>
+        <button id="modal-close" type="button" class="text-indigo-100 hover:text-white text-xl">✕</button>
+      </div>
+      
+      <form id="patient-form" class="p-6 space-y-5">
+        <input type="hidden" id="form-patient-id" />
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">NHC Paciente</label>
+            <input 
+              required type="text" id="form-nhc"
+              class="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 outline-none font-mono text-sm"
+              placeholder="Ej: 123456"
+            />
+          </div>
+          <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Fecha</label>
+            <input 
+              required type="date" id="form-fecha"
+              class="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm"
+            />
+          </div>
+        </div>
+
+        <!-- Secciones de la Escala -->
+        <div class="grid grid-cols-3 gap-3">
+          <!-- Ingreso -->
+          <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Ingreso</label>
+            <div class="flex gap-1">
+              <input 
+                type="number" id="form-ingreso" min="0" max="15" placeholder="0-15"
+                class="scale-input w-full px-2 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all"
+              />
+              <button 
+                type="button" data-input-id="form-ingreso"
+                class="nv-btn flex-shrink-0 px-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 hover:bg-slate-200 transition-all"
+                title="No Valorable"
+              >
+                <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <!-- Seguimiento -->
+          <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Seguimiento</label>
+            <div class="flex gap-1">
+              <input 
+                type="number" id="form-seguimiento" min="0" max="15" placeholder="0-15"
+                class="scale-input w-full px-2 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all"
+              />
+              <button 
+                type="button" data-input-id="form-seguimiento"
+                class="nv-btn flex-shrink-0 px-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 hover:bg-slate-200 transition-all"
+                title="No Valorable"
+              >
+                <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <!-- Alta -->
+          <div>
+            <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Alta</label>
+            <div class="flex gap-1">
+              <input 
+                type="number" id="form-alta" min="0" max="15" placeholder="0-15"
+                class="scale-input w-full px-2 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm transition-all"
+              />
+              <button 
+                type="button" data-input-id="form-alta"
+                class="nv-btn flex-shrink-0 px-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 hover:bg-slate-200 transition-all"
+                title="No Valorable"
+              >
+                <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alerta Dinámica -->
+        <div id="alert-warning" class="flex items-start gap-3 p-4 bg-orange-50 border-l-4 border-orange-400 rounded-r-xl text-orange-800 text-xs hidden">
+          <i data-lucide="alert-triangle" class="text-orange-500 flex-shrink-0 w-5 h-5"></i>
+          <div>
+            <p class="font-bold">Protocolo de Alerta Activo</p>
+            <p class="opacity-95">Puntuación mayor o igual a 4 en el ingreso. Por favor, detalle los factores predisponentes.</p>
+          </div>
+        </div>
+
+        <!-- Factores/Observaciones -->
+        <div>
+          <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Factores Predisponentes / Observaciones</label>
+          <textarea 
+            id="form-factores" rows="3"
+            placeholder="Describa factores clínicos, ambientales o psicológicos..."
+            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 outline-none resize-none text-sm transition-all"
+          ></textarea>
+        </div>
+
+        <div class="pt-2 flex gap-3">
+          <button id="btn-modal-cancel" type="button" class="flex-1 py-3 border border-slate-200 text-slate-600 rounded-xl font-bold hover:bg-slate-50 transition-colors text-sm">
+            Cancelar
+          </button>
+          <button type="submit" class="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-lg shadow-indigo-100 hover:bg-indigo-700 transition-all text-sm">
+            Guardar Registro
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmación de Eliminación Personalizado -->
+  <div id="delete-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm hidden">
+    <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-2xl">
+      <div class="flex items-center gap-3 text-red-600 mb-4">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        <h3 class="font-bold text-lg">¿Eliminar Registro?</h3>
+      </div>
+      <p class="text-sm text-slate-600 mb-6">Esta acción es irreversible. ¿Está seguro de eliminar esta valoración clínica?</p>
+      <div class="flex gap-3 justify-end">
+        <button id="btn-delete-cancel" class="px-4 py-2 border border-slate-200 rounded-lg text-sm text-slate-600 font-medium hover:bg-slate-50">Cancelar</button>
+        <button id="btn-delete-confirm" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-bold hover:bg-red-700">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 border-t border-slate-200 mt-8">
+    <div class="flex flex-col md:flex-row justify-between items-center gap-4 text-slate-400 text-[10px] font-bold uppercase tracking-widest">
+      <div class="flex items-center gap-6">
+        <span class="flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-green-500"></i> Sincronización en la Nube Activa</span>
+        <span class="flex items-center gap-1"><i data-lucide="trending-up" class="w-3.5 h-3.5 text-indigo-500"></i> Máximo: 15 pts</span>
+      </div>
+      <p>© 2026 AtenasClinik - Sistema de Historiales de Sueño</p>
+    </div>
+  </footer>
+
+  <!-- Lógica e Integración con Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Intentar usar la configuración de Firebase inyectada; si no existe, usar modo local (localStorage)
+    let useFirebase = false;
+    let app = null;
+    let auth = null;
+    let db = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'athens-sleep-manager';
+
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        useFirebase = true;
+        console.info('Firebase inicializado correctamente.');
+      } else {
+        console.warn('No se encontró __firebase_config — funcionando en modo local (localStorage).');
+      }
+    } catch (err) {
+      console.warn('Error inicializando Firebase, usando modo local. \n', err);
+      useFirebase = false;
+      app = auth = db = null;
+    }
+
+    // --- Helpers para modo local (fallback cuando no hay Firebase) ---
+    const LOCAL_STORAGE_KEY = 'atenas_patients_v1';
+    function getLocalPatients() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        console.error('Error leyendo pacientes locales:', e);
+        return [];
+      }
+    }
+    function saveLocalPatients(arr) {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(arr));
+        // Notificar a otras pestañas
+        window.dispatchEvent(new Event('storage'));
+      } catch (e) {
+        console.error('Error guardando pacientes locales:', e);
+      }
+    }
+    function addLocalPatient(data) {
+      const arr = getLocalPatients();
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      arr.push({ id, ...data });
+      saveLocalPatients(arr);
+      patients = arr;
+      renderPatients();
+      return { id };
+    }
+    function updateLocalPatient(id, data) {
+      const arr = getLocalPatients();
+      const idx = arr.findIndex(p => p.id === id);
+      if (idx !== -1) {
+        arr[idx] = { ...arr[idx], ...data };
+        saveLocalPatients(arr);
+        patients = arr;
+        renderPatients();
+      } else {
+        throw new Error('Registro local no encontrado: ' + id);
+      }
+    }
+    function deleteLocalPatient(id) {
+      let arr = getLocalPatients();
+      arr = arr.filter(p => p.id !== id);
+      saveLocalPatients(arr);
+      patients = arr;
+      renderPatients();
+    }
+
+    let user = null;
+    let patients = [];
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let pendingDeleteId = null;
+
+    // Inicialización de autenticación y sincronización (o modo local)
+    async function initAuth() {
+      if (!useFirebase) {
+        // Modo local: cargar pacientes desde localStorage
+        patients = getLocalPatients();
+        patients.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+        renderPatients();
+        // Crear un usuario local simulado
+        user = { uid: 'local-' + (localStorage.getItem('local_user') || (function(){ const id = Date.now().toString(36); localStorage.setItem('local_user', id); return id; })()) };
+        return;
+      }
+
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (error) {
+        console.error("Error autenticando:", error);
+      }
+
+      onAuthStateChanged(auth, (u) => {
+        user = u;
+        if (user) {
+          initDataSync();
+        }
+      });
+    }
+
+    initAuth();
+
+    // Sincronización en tiempo real (Firebase) o local
+    function initDataSync() {
+      if (!useFirebase) return;
+      try {
+        const collectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'patients');
+        onSnapshot(query(collectionRef), (snapshot) => {
+          patients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          patients.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+          renderPatients();
+        }, (error) => {
+          console.error("Error cargando base de datos:", error);
+        });
+      } catch (e) {
+        console.error('Error iniciando sincronización Firebase:', e);
+      }
+    }
+
+    // Mostrar banner de modo local si corresponde
+    (function handleLocalBanner() {
+      const banner = document.getElementById('local-mode-banner');
+      const dismissBtn = document.getElementById('local-banner-dismiss');
+      const dismissed = localStorage.getItem('atenas_local_banner_dismissed');
+      if (!useFirebase && !dismissed) {
+        banner.classList.remove('hidden');
+        lucide.createIcons();
+      }
+      dismissBtn.onclick = () => {
+        banner.classList.add('hidden');
+        localStorage.setItem('atenas_local_banner_dismissed', '1');
+      };
+      // Si en otra pestaña se borra el flag, volver a mostrar
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'atenas_local_banner_dismissed') {
+          if (!localStorage.getItem('atenas_local_banner_dismissed') && !useFirebase) {
+            banner.classList.remove('hidden');
+          }
+        }
+      });
+    })();
+
+    // Renderizado de Pacientes
+    function renderPatients() {
+      const tbody = document.getElementById('patients-table-body');
+      tbody.innerHTML = '';
+
+      const filtered = patients.filter(p => {
+        const nhc = (p.nhc || '').toString();
+        const matchesSearch = nhc.toLowerCase().includes((searchQuery || '').toLowerCase());
+        const isIncomplete = p.ingreso === null || p.seguimiento === null || p.alta === null;
+        const isPendingDischarge = p.alta === null;
+
+        if (currentFilter === 'incomplete') return matchesSearch && isIncomplete;
+        if (currentFilter === 'pending_discharge') return matchesSearch && isPendingDischarge;
+        return matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="px-6 py-20 text-center">
+              <div class="flex flex-col items-center gap-3 text-slate-400">
+                <i data-lucide="search" class="w-12 h-12 text-slate-200"></i>
+                <p class="font-medium text-sm">No se encontraron valoraciones</p>
+              </div>
+            </td>
+          </tr>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      filtered.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition-colors cursor-pointer group';
+        tr.onclick = () => openModal(p);
+
+        // Formato para los valores de la escala
+        const valDisplay = (val, isIngreso = false) => {
+          if (val === 'NV') {
+            return `<span class="bg-slate-200 text-slate-600 border-slate-300 px-2 py-0.5 rounded text-[11px] font-bold">NV</span>`;
+          }
+          if (val === null || val === undefined || val === '') {
+            return `<span class="bg-slate-100 text-slate-400 px-3 py-1 rounded-md text-sm border border-slate-200">-</span>`;
+          }
+          const num = Number(val);
+          let style = 'bg-green-100 text-green-700 border-green-200';
+          let warningTag = '';
+          if (isIngreso && num >= 4) {
+            style = 'bg-orange-100 text-orange-700 border-orange-300 font-bold animate-pulse-subtle';
+            warningTag = `<span class="text-[9px] text-orange-600 font-black flex items-center justify-center gap-0.5 mt-0.5"><i data-lucide="alert-triangle" class="w-2.5 h-2.5"></i> REVISAR</span>`;
+          }
+          return `
+            <div class="flex flex-col items-center">
+              <span class="inline-flex items-center justify-center w-12 py-1 rounded-md text-sm border ${style}">${num}</span>
+              ${warningTag}
+            </div>
+          `;
+        };
+
+        tr.innerHTML = `
+          <td class="px-6 py-4 text-sm text-slate-500 whitespace-nowrap">
+            ${new Date(p.fecha).toLocaleDateString()}
+          </td>
+          <td class="px-6 py-4 font-mono font-bold text-slate-700">${p.nhc}</td>
+          <td class="px-6 py-4 text-center" onclick="event.stopPropagation()">${valDisplay(p.ingreso, true)}</td>
+          <td class="px-6 py-4 text-center" onclick="event.stopPropagation()">${valDisplay(p.seguimiento)}</td>
+          <td class="px-6 py-4 text-center" onclick="event.stopPropagation()">${valDisplay(p.alta)}</td>
+          <td class="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">
+            ${p.factores ? p.factores : '<span class="text-slate-300 italic">Sin notas</span>'}
+          </td>
+          <td class="px-6 py-4 text-right" onclick="event.stopPropagation()">
+            <button class="delete-btn p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all" data-id="${p.id}">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        `;
+
+        // Vinculación del evento eliminar
+        tr.querySelector('.delete-btn').onclick = (e) => {
+          e.stopPropagation();
+          openDeleteConfirmation(p.id);
+        };
+
+        tbody.appendChild(tr);
+      });
+
+      lucide.createIcons();
+    }
+
+    // Modal Controladores
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modal-title');
+    const form = document.getElementById('patient-form');
+    const alertWarning = document.getElementById('alert-warning');
+
+    document.getElementById('btn-new-patient').onclick = () => openModal();
+    document.getElementById('modal-close').onclick = closeModal;
+    document.getElementById('btn-modal-cancel').onclick = closeModal;
+
+    function openModal(patient = null) {
+      document.getElementById('form-fecha').value = new Date().toISOString().split('T')[0];
+      if (patient) {
+        modalTitle.innerText = "Editar Valoración";
+        document.getElementById('form-patient-id').value = patient.id;
+        document.getElementById('form-nhc').value = patient.nhc;
+        document.getElementById('form-fecha').value = patient.fecha;
+        setInputValue('form-ingreso', patient.ingreso);
+        setInputValue('form-seguimiento', patient.seguimiento);
+        setInputValue('form-alta', patient.alta);
+        document.getElementById('form-factores').value = patient.factores || '';
+      } else {
+        modalTitle.innerText = "Nueva Valoración";
+        form.reset();
+        document.getElementById('form-patient-id').value = '';
+        resetInputStyling('form-ingreso');
+        resetInputStyling('form-seguimiento');
+        resetInputStyling('form-alta');
+      }
+      checkIngresoAlert();
+      modal.classList.remove('hidden');
+      setTimeout(() => modal.firstElementChild.classList.remove('scale-95'), 10);
+    }
+
+    function closeModal() {
+      modal.firstElementChild.classList.add('scale-95');
+      setTimeout(() => modal.classList.add('hidden'), 150);
+    }
+
+    function setInputValue(id, val) {
+      const input = document.getElementById(id);
+      if (val === 'NV') {
+        input.value = 'NV';
+        input.readOnly = true;
+        input.classList.add('bg-slate-100', 'text-slate-500', 'font-bold', 'text-center');
+      } else {
+        input.value = val ?? '';
+        input.readOnly = false;
+        input.classList.remove('bg-slate-100', 'text-slate-500', 'font-bold', 'text-center');
+      }
+    }
+
+    function resetInputStyling(id) {
+      const input = document.getElementById(id);
+      input.value = '';
+      input.readOnly = false;
+      input.classList.remove('bg-slate-100', 'text-slate-500', 'font-bold', 'text-center');
+    }
+
+    // Manejar el toggle de "No Valorable" (NV)
+    document.querySelectorAll('.nv-btn').forEach(btn => {
+      btn.onclick = () => {
+        const inputId = btn.getAttribute('data-input-id');
+        const input = document.getElementById(inputId);
+        if (input.value === 'NV') {
+          input.value = '';
+          input.readOnly = false;
+          input.classList.remove('bg-slate-100', 'text-slate-500', 'font-bold', 'text-center');
+        } else {
+          input.value = 'NV';
+          input.readOnly = true;
+          input.classList.add('bg-slate-100', 'text-slate-500', 'font-bold', 'text-center');
+        }
+        checkIngresoAlert();
+      };
+    });
+
+    // Control de Alerta Dinámica al ingresar datos
+    const ingresoInput = document.getElementById('form-ingreso');
+    ingresoInput.oninput = checkIngresoAlert;
+
+    function checkIngresoAlert() {
+      const val = ingresoInput.value;
+      if (val !== 'NV' && val !== '' && Number(val) >= 4) {
+        alertWarning.classList.remove('hidden');
+      } else {
+        alertWarning.classList.add('hidden');
+      }
+    }
+
+    // Guardado de Datos
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!user) return;
+
+      const getProcessedValue = (id) => {
+        const val = document.getElementById(id).value;
+        if (val === 'NV') return 'NV';
+        if (val === '') return null;
+        return Math.min(Number(val), 15); // Forzado a un límite de 15 puntos
+      };
+
+      const patientData = {
+        nhc: document.getElementById('form-nhc').value,
+        fecha: document.getElementById('form-fecha').value,
+        ingreso: getProcessedValue('form-ingreso'),
+        seguimiento: getProcessedValue('form-seguimiento'),
+        alta: getProcessedValue('form-alta'),
+        factores: document.getElementById('form-factores').value,
+        updatedAt: new Date().toISOString(),
+        updatedBy: user.uid
+      };
+
+      const id = document.getElementById('form-patient-id').value;
+
+      try {
+        if (useFirebase) {
+          if (id) {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'patients', id), patientData);
+          } else {
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'patients'), {
+              ...patientData,
+              createdAt: new Date().toISOString()
+            });
+          }
+        } else {
+          // Modo local
+          if (id) {
+            updateLocalPatient(id, patientData);
+          } else {
+            addLocalPatient({ ...patientData, createdAt: new Date().toISOString() });
+          }
+        }
+        closeModal();
+      } catch (err) {
+        console.error("Error guardando:", err);
+      }
+    };
+
+    // Modal de Eliminación Personalizado
+    const deleteModal = document.getElementById('delete-modal');
+    function openDeleteConfirmation(id) {
+      pendingDeleteId = id;
+      deleteModal.classList.remove('hidden');
+    }
+
+    document.getElementById('btn-delete-cancel').onclick = () => {
+      deleteModal.classList.add('hidden');
+      pendingDeleteId = null;
+    };
+
+    document.getElementById('btn-delete-confirm').onclick = async () => {
+      if (pendingDeleteId && user) {
+        try {
+          if (useFirebase) {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'patients', pendingDeleteId));
+          } else {
+            deleteLocalPatient(pendingDeleteId);
+          }
+        } catch (err) {
+          console.error("Error eliminando:", err);
+        }
+      }
+      deleteModal.classList.add('hidden');
+      pendingDeleteId = null;
+    };
+
+    // Búsqueda y Filtros
+    document.getElementById('search-input').oninput = (e) => {
+      searchQuery = e.target.value;
+      renderPatients();
+    };
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.className = 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition-all text-slate-500 hover:bg-slate-100';
+        });
+        btn.className = 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition-all bg-indigo-100 text-indigo-700 shadow-sm';
+        currentFilter = btn.getAttribute('data-filter');
+        renderPatients();
+      };
+    });
+
+    // Exportación CSV
+    document.getElementById('btn-export').onclick = () => {
+      const headers = ["Fecha", "NHC", "Ingreso", "Seguimiento", "Alta", "Factores_Predisponentes"];
+      const rows = patients.map(p => [
+        p.fecha,
+        p.nhc,
+        p.ingreso ?? 'N/A',
+        p.seguimiento ?? 'N/A',
+        p.alta ?? 'N/A',
+        `"${(p.factores || '').replace(/"/g, '""')}"`
+      ]);
+      const csvContent = [headers, ...rows].map(e => e.join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `atenas_reporte_${new Date().toISOString().split('T')[0]}.csv`;
+      link.click();
+    };
+
+    // Descargar el propio código de la aplicación (.html) para su uso portable
+    document.getElementById('btn-download').onclick = () => {
+      const htmlContent = document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html' });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "gestor_escala_atenas.html";
+      link.click();
+    };
+  </script>
+</body>
+</html>

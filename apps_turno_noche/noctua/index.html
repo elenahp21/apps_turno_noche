@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Noctua Assist</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-dark: #020617; 
+            --card-bg: #0f172a;
+            --accent: #94a3b8; 
+            --glow: #38bdf8;
+            --urgent: #f87171;
+        }
+
+        body { 
+            background-color: var(--bg-dark); 
+            color: #f1f5f9; 
+            font-family: 'Inter', system-ui, sans-serif; 
+            touch-action: manipulation; 
+            overflow-x: hidden;
+            margin: 0;
+        }
+        
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at top right, #1e293b 0%, #020617 100%);
+            z-index: 10000; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; text-align: center; padding: 20px;
+            transition: opacity 0.8s ease;
+        }
+
+        .stars {
+            position: absolute; width: 100%; height: 100%;
+            background-image: radial-gradient(white 1px, transparent 0);
+            background-size: 50px 50px;
+            opacity: 0.1;
+        }
+
+        .moon-container {
+            position: relative;
+            width: 180px; height: 180px;
+            margin-bottom: 2rem;
+        }
+
+        .moon {
+            position: absolute;
+            width: 100%; height: 100%;
+            background: #f1f5f9;
+            border-radius: 50%;
+            box-shadow: 0 0 60px rgba(241, 245, 249, 0.2), inset -20px -20px 40px rgba(0,0,0,0.1);
+            z-index: 2;
+        }
+
+        .noctua-eye {
+            position: absolute;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 5rem; z-index: 3;
+        }
+
+        .glow-effect {
+            position: absolute;
+            width: 250px; height: 250px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, transparent 70%);
+            animation: pulse-glow 4s infinite ease-in-out;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { transform: scale(1); opacity: 0.3; }
+            50% { transform: scale(1.4); opacity: 0.6; }
+        }
+
+        .btn-start {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            color: white;
+            padding: 16px 60px;
+            border-radius: 20px;
+            font-weight: 600;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            transition: all 0.3s;
+            margin-top: 2rem;
+        }
+
+        .section-title { 
+            grid-column: 1 / -1; padding: 12px 20px; font-size: 0.7rem; 
+            text-transform: uppercase; color: #64748b; letter-spacing: 3px;
+            font-weight: 800; background: rgba(15, 23, 42, 0.8);
+            margin-top: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .grid-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 15px; }
+        @media (min-width: 768px) { .grid-container { grid-template-columns: repeat(4, 1fr); } }
+        
+        .need-card { 
+            background: var(--card-bg); border: 1px solid rgba(255,255,255,0.03); border-radius: 24px; 
+            padding: 20px; display: flex; flex-direction: column; align-items: center; 
+            text-align: center; min-height: 160px; transition: all 0.2s;
+        }
+
+        .need-card:active { background: #1e293b; transform: translateY(4px); }
+        .urgent-card { border-color: var(--urgent); background: rgba(248, 113, 113, 0.05); border-width: 2px; }
+
+        .icon { font-size: 3.5rem; margin-bottom: 8px; }
+        .label { font-weight: 600; font-size: 0.95rem; color: #cbd5e1; line-height: 1.2; }
+
+        .lang-bar { 
+            display: flex; justify-content: center; gap: 8px; padding: 12px; 
+            background: var(--bg-dark); position: sticky; top: 0; z-index: 100;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .lang-btn { 
+            padding: 8px 14px; border-radius: 12px; background: #1e293b; 
+            color: #94a3b8; font-weight: 700; font-size: 0.75rem; border: none;
+        }
+
+        .lang-btn.active { background: #f1f5f9; color: #020617; }
+
+        .overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #020617; z-index: 1000; flex-direction: column;
+            align-items: center; justify-content: center; padding: 20px; text-align: center;
+        }
+
+        .big-translation {
+            color: #f1f5f9; font-size: 3.2rem; font-weight: 900; line-height: 1.1;
+            text-transform: uppercase; margin-top: 20px;
+        }
+
+        .original-text { color: var(--glow); font-size: 1.2rem; margin-top: 15px; opacity: 0.8; font-style: italic; }
+
+        .pain-scale-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; max-width: 500px; }
+        .pain-btn { 
+            aspect-ratio: 1; border-radius: 15px; display: flex; align-items: center; 
+            justify-content: center; font-size: 1.5rem; font-weight: 800; color: white;
+            transition: transform 0.1s;
+        }
+        .pain-btn:active { transform: scale(0.9); }
+
+        .body-map-svg {
+            width: 100%; height: auto; max-height: 70vh;
+            filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.2));
+        }
+        .body-part-area { fill: #1e293b; stroke: #334155; stroke-width: 1; transition: fill 0.2s; cursor: pointer; }
+        .body-part-area:active { fill: var(--glow); }
+    </style>
+</head>
+<body>
+
+    <!-- PORTADA -->
+    <div id="splash-screen" onclick="initApp()">
+        <div class="stars"></div>
+        <div class="glow-effect"></div>
+        <div class="moon-container">
+            <div class="moon"></div>
+            <div class="noctua-eye">🦉</div>
+        </div>
+        <h1 class="text-5xl font-light mb-1 tracking-[0.2em] text-slate-200">NOCTUA</h1>
+        <p class="text-sky-400 font-bold tracking-[0.5em] mb-12 text-xs uppercase text-center">Night Guardian Assist</p>
+        <button class="btn-start">COMENZAR</button>
+        <p class="mt-16 text-slate-500 max-w-xs uppercase text-[10px] font-bold tracking-[0.2em]">
+            Assistència nocturna multilingüe <br> amb suport en català
+        </p>
+    </div>
+
+    <!-- SELECTOR IDIOMA -->
+    <div class="lang-bar">
+        <button onclick="changeLang('ca')" class="lang-btn" id="l-ca">CAT</button>
+        <button onclick="changeLang('es')" class="lang-btn" id="l-es">ESP</button>
+        <button onclick="changeLang('en')" class="lang-btn" id="l-en">ENG</button>
+        <button onclick="changeLang('ar')" class="lang-btn" id="l-ar">AR</button>
+        <button onclick="changeLang('ru')" class="lang-btn" id="l-ru">RU</button>
+    </div>
+
+    <div id="main-grid" class="grid-container"></div>
+
+    <!-- OVERLAY TRADUCCIÓ -->
+    <div id="msg-overlay" class="overlay" onclick="this.style.display='none'">
+        <div id="msg-icon" class="text-9xl mb-4"></div>
+        <div id="msg-translation" class="big-translation"></div>
+        <div id="msg-original" class="original-text"></div>
+        <p class="mt-20 text-slate-500 uppercase text-xs tracking-widest animate-pulse">Toca per tancar</p>
+    </div>
+
+    <!-- MODAL DOLOR -->
+    <div id="pain-modal" class="overlay" style="justify-content: flex-start; overflow-y: auto;">
+        <div class="w-full flex justify-between items-center mb-6">
+            <button onclick="closePain()" id="pain-back-btn" class="text-slate-500 text-sm font-bold uppercase tracking-widest">Enrere</button>
+            <h2 id="pain-modal-title" class="text-xl font-bold text-slate-400 uppercase tracking-widest">Nivell de dolor</h2>
+            <div class="w-10"></div>
+        </div>
+
+        <!-- Pas 1: Escala 0-10 -->
+        <div id="pain-step-1" class="flex flex-col items-center w-full">
+            <div class="pain-scale-grid mb-10">
+                <button onclick="selectPainLevel(0)" class="pain-btn bg-green-500">0</button>
+                <button onclick="selectPainLevel(1)" class="pain-btn bg-green-400">1</button>
+                <button onclick="selectPainLevel(2)" class="pain-btn bg-green-300 text-slate-900">2</button>
+                <button onclick="selectPainLevel(3)" class="pain-btn bg-yellow-300 text-slate-900">3</button>
+                <button onclick="selectPainLevel(4)" class="pain-btn bg-yellow-400 text-slate-900">4</button>
+                <button onclick="selectPainLevel(5)" class="pain-btn bg-yellow-500 text-slate-900">5</button>
+                <button onclick="selectPainLevel(6)" class="pain-btn bg-orange-400">6</button>
+                <button onclick="selectPainLevel(7)" class="pain-btn bg-orange-500">7</button>
+                <button onclick="selectPainLevel(8)" class="pain-btn bg-red-400">8</button>
+                <button onclick="selectPainLevel(9)" class="pain-btn bg-red-500">9</button>
+                <button onclick="selectPainLevel(10)" id="pain-unbearable" class="pain-btn bg-red-700 col-span-5 aspect-auto py-4 mt-2">10 - INSUPORTABLE</button>
+            </div>
+            <p id="pain-helper-1" class="text-slate-500 text-xs uppercase tracking-widest">Selecciona la intensitat</p>
+        </div>
+        
+        <!-- Pas 2: Ubicacions (Llista) -->
+        <div id="pain-step-2" class="hidden w-full max-w-md text-center">
+            <div id="body-parts-grid" class="grid grid-cols-2 gap-4"></div>
+            <p id="pain-helper-2" class="mt-10 text-slate-500 text-xs uppercase tracking-widest">On et fa mal?</p>
+        </div>
+
+        <!-- Pas 3: Cos Humà Interactiu -->
+        <div id="pain-step-3" class="hidden w-full max-w-md text-center flex flex-col items-center">
+             <svg class="body-map-svg" viewBox="0 0 200 500" xmlns="http://www.w3.org/2000/svg">
+                <!-- Cabeza -->
+                <circle cx="100" cy="50" r="35" class="body-part-area" onclick="handleBodyClick('head')"/>
+                <!-- Cuello -->
+                <rect x="85" y="85" width="30" height="20" class="body-part-area" onclick="handleBodyClick('neck')"/>
+                <!-- Pecho -->
+                <path d="M60,105 L140,105 L145,200 L55,200 Z" class="body-part-area" onclick="handleBodyClick('chest')"/>
+                <!-- Abdomen -->
+                <rect x="55" y="200" width="90" height="80" class="body-part-area" onclick="handleBodyClick('belly')"/>
+                <!-- Genitales (Zona pélvica) -->
+                <path d="M55,280 L145,280 L140,310 L60,310 Z" class="body-part-area" onclick="handleBodyClick('genitals')"/>
+                <!-- Brazo Izquierdo -->
+                <path d="M55,105 L30,230 L55,240 L60,105 Z" class="body-part-area" onclick="handleBodyClick('arm')"/>
+                <!-- Brazo Derecho -->
+                <path d="M145,105 L170,230 L145,240 L140,105 Z" class="body-part-area" onclick="handleBodyClick('arm')"/>
+                <!-- Pierna Izquierda -->
+                <path d="M55,310 L45,460 L75,460 L85,310 Z" class="body-part-area" onclick="handleBodyClick('leg')"/>
+                <!-- Pierna Derecha -->
+                <path d="M115,310 L125,460 L155,460 L145,310 Z" class="body-part-area" onclick="handleBodyClick('leg')"/>
+                <!-- Pie Izquierdo -->
+                <rect x="35" y="460" width="45" height="25" rx="5" class="body-part-area" onclick="handleBodyClick('foot')"/>
+                <!-- Pie Derecho -->
+                <rect x="120" y="460" width="45" height="25" rx="5" class="body-part-area" onclick="handleBodyClick('foot')"/>
+            </svg>
+            <button onclick="selectPainLevel(selectedPainLevel)" id="pain-return-list" class="mt-8 bg-slate-800 px-6 py-3 rounded-full text-xs font-bold uppercase tracking-widest text-slate-400">Tornar a la llista</button>
+        </div>
+    </div>
+
+    <script>
+        const synth = window.speechSynthesis;
+        let currentLang = 'es';
+        let selectedPainLevel = 0;
+        let activeUtterance = null; // Variable global per evitar que el Garbage Collector talli la síntesi de veu
+
+        const bodyPartsData = [
+            {id:'head', v:{ca:'Cap', es:'Cabeza', en:'Head', ar:'رأس', ru:'Голова'}},
+            {id:'neck', v:{ca:'Coll', es:'Cuello', en:'Neck', ar:'رقبة', ru:'Шея'}},
+            {id:'chest', v:{ca:'Pit', es:'Pecho', en:'Chest', ar:'صدر', ru:'Грудь'}},
+            {id:'belly', v:{ca:'Panxa', es:'Abdomen', en:'Stomach', ar:'بطن', ru:'Живот'}},
+            {id:'genitals', v:{ca:'Genitals', es:'Genitales', en:'Genitals', ar:'الأعضاء التناسلية', ru:'Гениталии'}},
+            {id:'back', v:{ca:'Esquena', es:'Espalda', en:'Back', ar:'ظهر', ru:'Спина'}},
+            {id:'arm', v:{ca:'Braç', es:'Brazo', en:'Arm', ar:'ذراع', ru:'Рука'}},
+            {id:'leg', v:{ca:'Cama', es:'Pierna', en:'Leg', ar:'ساق', ru:'Нога'}},
+            {id:'foot', v:{ca:'Peu', es:'Pie', en:'Foot', ar:'قدم', ru:'Стопа'}}
+        ];
+
+        const uiTexts = {
+            ca: {
+                back: "Enrere",
+                intensityTitle: "Nivell de dolor",
+                locationTitle: "Ubicació",
+                mapTitle: "Mapa del cos",
+                unbearable: "10 - INSUPORTABLE",
+                selectIntensity: "Selecciona la intensitat",
+                wherePain: "On et fa mal?",
+                othersBtn: "ALTRES (Mapa interactiu)",
+                returnList: "Tornar a la llista",
+                level: "NIVELL",
+                painIn: "DOLOR AL"
+            },
+            es: {
+                back: "Atrás",
+                intensityTitle: "Nivel de dolor",
+                locationTitle: "Ubicación",
+                mapTitle: "Mapa del cuerpo",
+                unbearable: "10 - INOPORTABLE",
+                selectIntensity: "Selecciona la intensidad",
+                wherePain: "¿Dónde te duele?",
+                othersBtn: "OTROS (Mapa interactivo)",
+                returnList: "Volver a la lista",
+                level: "NIVEL",
+                painIn: "DOLOR EN"
+            },
+            en: {
+                back: "Back",
+                intensityTitle: "Pain Level",
+                locationTitle: "Location",
+                mapTitle: "Body Map",
+                unbearable: "10 - UNBEARABLE",
+                selectIntensity: "Select intensity",
+                wherePain: "Where does it hurt?",
+                othersBtn: "OTHERS (Interactive Map)",
+                returnList: "Return to list",
+                level: "LEVEL",
+                painIn: "PAIN IN"
+            },
+            ar: {
+                back: "رجوع",
+                intensityTitle: "مستوى الألم",
+                locationTitle: "الموقع",
+                mapTitle: "خريطة الجسم",
+                unbearable: "10 - لا يطاق",
+                selectIntensity: "اختر الشدة",
+                wherePain: "أين تشعر بالألم؟",
+                othersBtn: "أخرى (خريطة تفاعلية)",
+                returnList: "العودة إلى القائمة",
+                level: "مستوى",
+                painIn: "ألم في"
+            },
+            ru: {
+                back: "Назад",
+                intensityTitle: "Уровень боли",
+                locationTitle: "Местоположение",
+                mapTitle: "Карта тела",
+                unbearable: "10 - НЕВЫНОСИМО",
+                selectIntensity: "Выберите интенсивность",
+                wherePain: "Где болит?",
+                othersBtn: "ДРУГОЕ (Карта тела)",
+                returnList: "Вернуться к списку",
+                level: "УРОВЕНЬ",
+                painIn: "БОЛЬ В"
+            }
+        };
+
+        const data = [
+            { cat: "General", icon: "✨", items: [
+                { id: 'thanks', icon: '🙏', voice: { ca:'Gràcies', es:'Gracias', en:'Thank you', ar:'شكراً', ru:'Спасибо' }, trans: 'GRÀCIES' }
+            ]},
+            { cat: "Cuerpo y Salud", icon: "🏥", items: [
+                { id: 'air', icon: '🫁', voice: { ca:'No puc respirar', es:'No puedo respirar', en:'I cannot breathe', ar:'لا أستطيع التنفس', ru:'Я не могу дышать' }, trans: 'NO PUC RESPIRAR', urgent: true },
+                { id: 'doctor', icon: '👨‍⚕️', voice: { ca:'Vull parlar amb el metge', es:'Necesito hablar con el médico', en:'I need to talk to the doctor', ar:'أريد التحدث مع الطبيب', ru:'Мне нужно поговорить с врачом' }, trans: 'VULL PARLAR AMB EL METGE' },
+                { id: 'pain', icon: '😣', voice: { ca:'Tinc dolor', es:'Tengo dolor', en:'I am in pain', ar:'أشعر بالألم', ru:'Мне больно' }, trans: 'TINC DOLOR', special: 'pain' },
+                { id: 'sleep_pill', icon: '😴💊', voice: { ca:'Pastilla per dormir', es:'Pastilla para dormir', en:'Sleeping pill', ar:'حبة منومة', ru:'Снотворное' }, trans: 'PASTILLA PER DORMIR' },
+                { id: 'no_sleep', icon: '😵', voice: { ca:'No puc dormir', es:'No puedo dormir', en:'I cannot sleep', ar:'لا أستطيع النوم', ru:'Я не могу уснуть' }, trans: 'NO PUC DORMIR' },
+                { id: 'dizzy', icon: '😵‍💫', voice: { ca:'Estic marejat', es:'Estoy mareado', en:'I am dizzy', ar:'أشعر بالدوار', ru:'Мне плохо, кружится голова' }, trans: 'ESTIC MAREJAT' },
+                { id: 'nausea', icon: '🤢', voice: { ca:'Tinc nàusees', es:'Tengo nàuseas', en:'I feel nauseous', ar:'أشعر بغثيان', ru:'Меня тошнит' }, trans: 'TINC NÀUSEES' },
+                { id: 'not_well', icon: '🤕', voice: { ca:'No estic bé', es:'No estoy bien', en:'I don\'t feel well', ar:'لست بخير', ru:'Мне нехорошо' }, trans: 'NO ESTIC BÉ' },
+                { id: 'hungry', icon: '🍎', voice: { ca:'Tinc gana', es:'Tengo hambre', en:'I am hungry', ar:'أنا جائع', ru:'Я голоден' }, trans: 'TINC GANA' },
+                { id: 'thirsty', icon: '💧', voice: { ca:'Vull aigua', es:'Quiero agua', en:'I want water', ar:'أريد ماء', ru:'Я хочу воды' }, trans: 'VULL AIGUA' }
+            ]},
+            { cat: "Higiene y Ayuda", icon: "🧼", items: [
+                { id: 'wc', icon: '🚽', voice: { ca:'Vull anar al bany', es:'Quiero ir al baño', en:'I need to go to the bathroom', ar:'أريد الحمام', ru:'Я хочу в tuалет' }, trans: 'VULL ANAR AL BANY' },
+                { id: 'cuña', icon: '🧻', voice: { ca:'Necessito la cunya o l\'ampolla', es:'Necesito la cuña o botella', en:'Bedpan or bottle', ar:'أحتاج القارورة', ru:'Мне нужна утка или бутылка' }, trans: 'CUNYA I AMPOLLA' },
+                { id: 'wet', icon: '💦', voice: { ca:'Estic mullat', es:'Estoy mojado', en:'I feel wet', ar:'أنا مبلل', ru:'Я мокрый' }, trans: 'ESTIC MULLAT' },
+                { id: 'turn', icon: '🔄', voice: { ca:'Vull girar-me', es:'Quiero girarme', en:'Turn me over', ar:'أريد أن أنقلب', ru:'Я хочу повернуться' }, trans: 'VULL GIRAR-ME' }
+            ]},
+            { cat: "Entorno", icon: "🏠", items: [
+                { id: 'close_door', icon: '🚪', voice: { ca:'Tanca la porta', es:'Cerrar puerta', en:'Close the door', ar:'أغلق الباب', ru:'Закрой дверь' }, trans: 'TANCA LA PORTA' },
+                { id: 'aux_light', icon: '🔦', voice: { ca:'Llum auxiliar', es:'Luz auxiliar', en:'Auxiliary light', ar:'ضوء مساعد', ru:'Вспомогательный свет' }, trans: 'LLUM AUXILIAR' },
+                { id: 'blind', icon: '🪟', voice: { ca:'Persiana', es:'Persiana', en:'Blinds', ar:'الستائر', ru:'Жалюзи' }, trans: 'PERSIANA' },
+                { id: 'hot', icon: '🔥', voice: { ca:'Tinc calor', es:'Tengo calor', en:'I am hot', ar:'أشعر بالحر', ru:'Мне жарко' }, trans: 'TINC CALOR' },
+                { id: 'cold', icon: '❄️', voice: { ca:'Tinc fred', es:'Tengo frío', en:'I am cold', ar:'أشعر بالبرد', ru:'Мне холодно' }, trans: 'TINC FRED' },
+                { id: 'noise', icon: '🔊', voice: { ca:'Hi ha molt soroll', es:'Hay mucho ruido', en:'Too much noise', ar:'ضجيج كثير', ru:'Очень шумно' }, trans: 'HI HA MOLT SOROLL' },
+                { id: 'light_off', icon: '🌑', voice: { ca:'Apaga la llum', es:'Apagar la luz', en:'Turn off light', ar:'أطفئ الضوء', ru:'Выключи свет' }, trans: 'APAGA LA LLUM' }
+            ]},
+            { cat: "Emociones", icon: "🧠", items: [
+                { id: 'worried', icon: '😟', voice: { ca:'Estic preocupat', es:'Estoy preocupado', en:'I am worried', ar:'أنا قلق', ru:'Я беспокоюсь' }, trans: 'ESTIC PREOCUPAT' },
+                { id: 'anxiety', icon: '😰', voice: { ca:'Tinc ansietat', es:'Tengo ansiedad', en:'I have anxiety', ar:'عندي قلق', ru:'У меня тревога' }, trans: 'TINC ANSIETAT' }
+            ]}
+        ];
+
+        function initApp() {
+            document.getElementById('splash-screen').style.opacity = '0';
+            setTimeout(() => { document.getElementById('splash-screen').style.display = 'none'; }, 800);
+            changeLang('es');
+        }
+
+        function changeLang(l) {
+            currentLang = l;
+            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('l-' + l).classList.add('active');
+            renderGrid();
+            updatePainModalUI();
+        }
+
+        function speak(text, lang) {
+            synth.cancel();
+            
+            // Un petit micro-retard de 50ms dóna temps als canvis de DOM i estabilitza el trigger d'àudio en mòbils
+            setTimeout(() => {
+                activeUtterance = new SpeechSynthesisUtterance(text);
+                const codes = { ca:'ca-ES', es:'es-ES', en:'en-US', ar:'ar-SA', ru:'ru-RU' };
+                activeUtterance.lang = codes[lang];
+                activeUtterance.rate = 0.85;
+                
+                // Keep-alive handlers per seguretat d'àudio
+                activeUtterance.onend = () => { activeUtterance = null; };
+                activeUtterance.onerror = () => { activeUtterance = null; };
+                
+                synth.speak(activeUtterance);
+            }, 50);
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('main-grid');
+            grid.innerHTML = '';
+            data.forEach(section => {
+                const title = document.createElement('div');
+                title.className = 'section-title';
+                title.innerText = section.cat;
+                grid.appendChild(title);
+
+                section.items.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = `need-card ${item.urgent ? 'urgent-card' : ''}`;
+                    card.innerHTML = `<div class="icon">${item.icon}</div><div class="label">${item.voice[currentLang]}</div>`;
+                    card.onclick = () => {
+                        if(item.special === 'pain') return openPain();
+                        showMsg(item.icon, item.trans, item.voice[currentLang]);
+                        speak(item.voice[currentLang], currentLang);
+                    };
+                    grid.appendChild(card);
+                });
+            });
+        }
+
+        function showMsg(icon, trans, original) {
+            document.getElementById('msg-icon').innerText = icon;
+            document.getElementById('msg-translation').innerText = trans;
+            document.getElementById('msg-original').innerText = original;
+            document.getElementById('msg-overlay').style.display = 'flex';
+        }
+
+        function updatePainModalUI() {
+            const ui = uiTexts[currentLang];
+            document.getElementById('pain-back-btn').innerText = ui.back;
+            document.getElementById('pain-unbearable').innerText = ui.unbearable;
+            document.getElementById('pain-helper-1').innerText = ui.selectIntensity;
+            document.getElementById('pain-helper-2').innerText = ui.wherePain;
+            document.getElementById('pain-return-list').innerText = ui.returnList;
+            
+            const step1Visible = !document.getElementById('pain-step-1').classList.contains('hidden');
+            const step2Visible = !document.getElementById('pain-step-2').classList.contains('hidden');
+            const step3Visible = !document.getElementById('pain-step-3').classList.contains('hidden');
+
+            if(step1Visible) document.getElementById('pain-modal-title').innerText = ui.intensityTitle;
+            if(step2Visible) document.getElementById('pain-modal-title').innerText = ui.locationTitle;
+            if(step3Visible) document.getElementById('pain-modal-title').innerText = ui.mapTitle;
+        }
+
+        function openPain() {
+            document.getElementById('pain-modal').style.display = 'flex';
+            document.getElementById('pain-step-1').classList.remove('hidden');
+            document.getElementById('pain-step-2').classList.add('hidden');
+            document.getElementById('pain-step-3').classList.add('hidden');
+            updatePainModalUI();
+        }
+
+        function selectPainLevel(lvl) {
+            selectedPainLevel = lvl;
+            document.getElementById('pain-step-1').classList.add('hidden');
+            document.getElementById('pain-step-2').classList.remove('hidden');
+            document.getElementById('pain-step-3').classList.add('hidden');
+            updatePainModalUI();
+            renderParts();
+        }
+
+        function openInteractiveBody() {
+            document.getElementById('pain-step-2').classList.add('hidden');
+            document.getElementById('pain-step-3').classList.remove('hidden');
+            updatePainModalUI();
+        }
+
+        function renderParts() {
+            const grid = document.getElementById('body-parts-grid');
+            grid.innerHTML = '';
+            
+            bodyPartsData.forEach(p => {
+                const btn = document.createElement('button');
+                btn.className = 'bg-slate-800 p-5 rounded-2xl font-bold uppercase text-slate-300 active:bg-slate-700 text-sm tracking-widest';
+                btn.innerText = p.v[currentLang];
+                btn.onclick = () => confirmPainLocation(p);
+                grid.appendChild(btn);
+            });
+
+            const otherBtn = document.createElement('button');
+            otherBtn.className = 'bg-sky-900 border border-sky-500 p-5 rounded-2xl font-bold uppercase text-sky-100 active:bg-sky-700 text-sm tracking-widest col-span-2 mt-4';
+            otherBtn.innerText = uiTexts[currentLang].othersBtn;
+            otherBtn.onclick = openInteractiveBody;
+            grid.appendChild(otherBtn);
+        }
+
+        function handleBodyClick(partId) {
+            const part = bodyPartsData.find(p => p.id === partId);
+            if (part) confirmPainLocation(part);
+        }
+
+        function confirmPainLocation(p) {
+            const ui = uiTexts[currentLang];
+            const uiCa = uiTexts['ca'];
+            
+            // 1. Text en català per a la capçalera gran de l'overlay (perquè el cuidador ho llegeixi immediatament)
+            const transCa = `${uiCa.painIn} ${p.v['ca'].toUpperCase()} (${uiCa.level} ${selectedPainLevel})`;
+            
+            // 2. Text en l'idioma seleccionat (a sota en més petit per al pacient/coherència)
+            const origLang = `${ui.painIn} ${p.v[currentLang].toUpperCase()} (${ui.level} ${selectedPainLevel})`;
+            
+            // 3. Text de veu de la locució (en l'idioma seleccionat per al pacient)
+            const voiceText = `${p.v[currentLang]}, ${ui.level.toLowerCase()} ${selectedPainLevel}`;
+            
+            showMsg("😣", transCa, origLang);
+            speak(voiceText, currentLang);
+            closePain();
+        }
+
+        function closePain() { document.getElementById('pain-modal').style.display = 'none'; }
+    </script>
+</body>
+</html>
